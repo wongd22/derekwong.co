@@ -4,7 +4,9 @@
       { "source": "/shopping/share", "destination": "/index.html" },
       { "source": "/place", "destination": "/index.html" },
       { "source": "/trading-rituals", "destination": "/index.html" },
-      { "source": "/spending", "destination": "/index.html" }
+      { "source": "/spending", "destination": "/index.html" },
+      { "source": "/recipes", "destination": "/index.html" },
+      { "source": "/recipes/:path*", "destination": "/index.html" }
     ],
     "headers": [
       {

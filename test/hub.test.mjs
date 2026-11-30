@@ -10,6 +10,7 @@ test('homepage cards are in daily order', () => {
     [
       'Log an expense',
       'Spending',
+      'Recipes',
       'Capture',
       'Trading Rituals',
       'Scorelab Admin',

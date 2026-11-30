@@ -42,6 +42,12 @@ export const projects = [
     link: '/spending',
   },
   {
+    title: 'Recipes',
+    description: 'Cook from the shared list.',
+    icon: '🍲',
+    link: '/recipes',
+  },
+  {
     title: 'Capture',
     description: 'Save a thing in two seconds, before it disappears.',
     icon: '📥',

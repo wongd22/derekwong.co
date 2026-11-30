@@ -7,6 +7,8 @@ import PreTradeRitual from './pages/trading-rituals';
 import Spending from './pages/Spending';
 
 const Shopping = lazy(() => import('./pages/Shopping'));
+const Recipes = lazy(() => import('./pages/Recipes'));
+const RecipeCook = lazy(() => import('./pages/RecipeCook'));
 
 function App() {
   return (
@@ -23,6 +25,16 @@ function App() {
         <Route path="/place" element={<Place />} />
         <Route path="/trading-rituals" element={<PreTradeRitual />} />
         <Route path="/spending" element={<Spending />} />
+        <Route path="/recipes" element={
+          <Suspense fallback={<div className="min-h-screen" style={{ background: '#f3efe6' }} />}>
+            <Recipes />
+          </Suspense>
+        } />
+        <Route path="/recipes/:recipeId" element={
+          <Suspense fallback={<div className="min-h-screen" style={{ background: '#f3efe6' }} />}>
+            <RecipeCook />
+          </Suspense>
+        } />
       </Routes>
     </Router>
   );
