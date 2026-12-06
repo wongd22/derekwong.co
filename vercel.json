@@ -6,7 +6,8 @@
       { "source": "/trading-rituals", "destination": "/index.html" },
       { "source": "/spending", "destination": "/index.html" },
       { "source": "/recipes", "destination": "/index.html" },
-      { "source": "/recipes/:path*", "destination": "/index.html" }
+      { "source": "/recipes/:path*", "destination": "/index.html" },
+      { "source": "/year", "destination": "/index.html" }
     ],
     "headers": [
       {

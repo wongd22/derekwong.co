@@ -1,0 +1,593 @@
+body:has(.year-shell) {
+  background: #f3efe6;
+  color: #241f1b;
+}
+
+.year-shell {
+  --paper: #f3efe6;
+  --card: #fffdf8;
+  --ink: #241f1b;
+  --muted: #5e564e;
+  --line: #d9d0c4;
+  --on-mark: #f7f3ea;
+  --day: #efe8dc;
+  --family: #7a3e32;
+  --training: #245c40;
+  --trip: #244862;
+  --scorelab: #5e4a16;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  position: relative;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: Manrope, "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", sans-serif;
+  font-style: normal;
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+.year-shell,
+.year-shell * {
+  box-sizing: border-box;
+  font-style: normal;
+}
+
+.year-shell button,
+.year-shell input,
+.year-shell textarea {
+  font: inherit;
+  color: inherit;
+}
+
+.year-shell ::selection {
+  background: var(--ink);
+  color: var(--on-mark);
+}
+
+.heading-4,
+.heading-6,
+.title-3,
+.title-4 {
+  text-wrap: balance;
+}
+
+.body-3,
+.body-6,
+.caption-2,
+.caption-4,
+.caption-5 {
+  text-wrap: pretty;
+}
+
+.heading-4 {
+  margin: 0;
+  font-size: 1.875rem;
+  line-height: 2.25rem;
+  font-weight: 600;
+}
+
+.heading-6 {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+}
+
+.title-3 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 500;
+}
+
+.title-4 {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+}
+
+.body-3 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 400;
+}
+
+.body-6 {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 400;
+}
+
+.caption-2 {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.caption-4 {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+}
+
+.caption-5 {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 400;
+}
+
+.button-sm {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+}
+
+.button-md {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+}
+
+.year-skip {
+  position: absolute;
+  left: 16px;
+  top: 8px;
+  z-index: 5;
+  transform: translateY(-200%);
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.year-skip:focus {
+  transform: translateY(0);
+}
+
+.year-app,
+.year-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.year-scroll {
+  overflow: auto;
+}
+
+.year-bar,
+.year-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 16px;
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+
+.year-bar {
+  padding-top: max(8px, env(safe-area-inset-top));
+}
+
+.year-tools {
+  padding-top: 0;
+  padding-bottom: 8px;
+}
+
+.year-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.year-hint {
+  padding: 0 16px 8px;
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+
+.year-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.year-shell button,
+.year-shell a.year-icon {
+  transition: transform 500ms var(--ease), opacity 300ms var(--ease);
+}
+
+.year-shell button:active,
+.year-shell a.year-icon:active {
+  transform: scale(0.98);
+}
+
+.year-shell :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.year-icon,
+.year-text,
+.year-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  background: var(--card);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.year-icon {
+  width: 48px;
+  padding: 0;
+  flex: 0 0 auto;
+}
+
+.year-text,
+.year-primary {
+  padding: 8px 12px;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.year-shell button.year-primary {
+  background: var(--ink);
+  color: var(--on-mark);
+}
+
+.year-shell button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .year-shell button:hover:not(:disabled),
+  .year-shell a.year-icon:hover {
+    opacity: 0.72;
+  }
+}
+
+.year-gate,
+.year-panel {
+  width: min(384px, 100%);
+  margin: 0 auto;
+  padding: 16px;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+.year-panel,
+.year-sheet {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.year-gate form,
+.year-sheet form,
+.year-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.year-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.year-shell input,
+.year-shell textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.year-shell textarea {
+  min-height: 96px;
+  resize: none;
+}
+
+.year-error {
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.year-viewport {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: none;
+  cursor: grab;
+}
+
+.year-viewport.is-locked {
+  pointer-events: none;
+}
+
+.year-viewport:active {
+  cursor: grabbing;
+}
+
+.year-board {
+  width: 768px;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  background: var(--paper);
+  transform-origin: 0 0;
+  opacity: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.year-board.is-ready {
+  opacity: 1;
+  transition: opacity 300ms var(--ease);
+}
+
+.year-board.is-settling {
+  transition: transform 500ms var(--ease), opacity 300ms var(--ease);
+}
+
+.year-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.year-goals,
+.year-habits {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.year-adventures,
+.year-months {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16px;
+}
+
+.year-card,
+.year-month {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.year-month {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: default;
+}
+
+.year-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 96px;
+  overflow: hidden;
+}
+
+.year-card.is-add {
+  min-height: 96px;
+  align-items: center;
+  justify-content: center;
+}
+
+.year-card p,
+.year-clamp {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.year-muted {
+  color: var(--muted);
+}
+
+.year-month-name {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.year-weekdays,
+.year-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.year-weekdays {
+  color: var(--muted);
+  text-align: center;
+}
+
+.year-day {
+  aspect-ratio: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--day);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.year-day.is-blank {
+  background: transparent;
+  cursor: default;
+}
+
+.year-day.is-family { background: var(--family); color: var(--on-mark); }
+.year-day.is-training { background: var(--training); color: var(--on-mark); }
+.year-day.is-trip { background: var(--trip); color: var(--on-mark); }
+.year-day.is-scorelab { background: var(--scorelab); color: var(--on-mark); }
+
+.year-day.is-today,
+.year-day.is-selected {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.year-board.is-overview .year-day-num,
+.year-board.is-overview .year-weekdays {
+  opacity: 0;
+}
+
+.year-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.year-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.year-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  background: var(--ink);
+}
+
+.year-swatch.is-family { background: var(--family); }
+.year-swatch.is-training { background: var(--training); }
+.year-swatch.is-trip { background: var(--trip); }
+.year-swatch.is-scorelab { background: var(--scorelab); }
+
+.year-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+
+.year-bone {
+  height: 96px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  animation: year-pulse 1200ms var(--ease) infinite alternate;
+}
+
+.year-bone.is-short {
+  height: 48px;
+  width: 40%;
+}
+
+@keyframes year-pulse {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
+}
+
+.year-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: rgba(36, 31, 27, 0.4);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+.year-sheet {
+  width: min(384px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  box-shadow: none;
+}
+
+.year-marks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.year-mark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  text-align: left;
+  cursor: pointer;
+}
+
+.year-mark.is-on.is-family { background: var(--family); color: var(--on-mark); border-color: var(--family); }
+.year-mark.is-on.is-training { background: var(--training); color: var(--on-mark); border-color: var(--training); }
+.year-mark.is-on.is-trip { background: var(--trip); color: var(--on-mark); border-color: var(--trip); }
+.year-mark.is-on.is-scorelab { background: var(--scorelab); color: var(--on-mark); border-color: var(--scorelab); }
+.year-mark.is-on.is-none { background: var(--ink); color: var(--on-mark); border-color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .year-shell *,
+  .year-shell *::before,
+  .year-shell *::after {
+    animation: none;
+    transition: none;
+  }
+}
