@@ -48,6 +48,12 @@ export const projects = [
     link: '/recipes',
   },
   {
+    title: 'Year',
+    description: '2027 goals and the full year.',
+    icon: '📅',
+    link: '/year',
+  },
+  {
     title: 'Capture',
     description: 'Save a thing in two seconds, before it disappears.',
     icon: '📥',

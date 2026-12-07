@@ -9,6 +9,7 @@ import Spending from './pages/Spending';
 const Shopping = lazy(() => import('./pages/Shopping'));
 const Recipes = lazy(() => import('./pages/Recipes'));
 const RecipeCook = lazy(() => import('./pages/RecipeCook'));
+const Year = lazy(() => import('./pages/Year'));
 
 function App() {
   return (
@@ -33,6 +34,11 @@ function App() {
         <Route path="/recipes/:recipeId" element={
           <Suspense fallback={<div className="min-h-screen" style={{ background: '#f3efe6' }} />}>
             <RecipeCook />
+          </Suspense>
+        } />
+        <Route path="/year" element={
+          <Suspense fallback={<div className="min-h-screen" style={{ background: '#f3efe6' }} />}>
+            <Year />
           </Suspense>
         } />
       </Routes>
