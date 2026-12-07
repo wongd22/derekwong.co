@@ -53,10 +53,10 @@ test('today follows Hong Kong time, not the machine zone', () => {
 });
 
 test('fit year keeps the whole board inside the phone', () => {
-  const fit = fitTransform({ viewW: 390, viewH: 700, boardW: 768, boardH: 2100, pad: 16 });
+  const fit = fitTransform({ viewW: 390, viewH: 700, boardW: 1152, boardH: 1400, pad: 16 });
   assert.ok(fit.scale > 0);
-  assert.ok(fit.x + 768 * fit.scale <= 390 + 0.01);
-  assert.ok(fit.y + 2100 * fit.scale <= 700 + 0.01);
+  assert.ok(fit.x + 1152 * fit.scale <= 390 + 0.01);
+  assert.ok(fit.y + 1400 * fit.scale <= 700 + 0.01);
   assert.ok(fit.x >= 0);
   assert.ok(fit.y >= 0);
 });
@@ -99,12 +99,12 @@ test('pan cannot throw the board off the glass', () => {
     scale: 1,
     viewW: 390,
     viewH: 640,
-    boardW: 768,
-    boardH: 1800,
+    boardW: 1152,
+    boardH: 1400,
     margin: 24,
   });
   assert.ok(next.x <= 24);
-  assert.ok(next.x >= 390 - 768 - 24);
+  assert.ok(next.x >= 390 - 1152 - 24);
   assert.ok(next.y <= 24);
   assert.ok(next.y >= 640 - 1800 - 24);
   const framed = frameTransform({
@@ -193,10 +193,14 @@ test('ui copy has no hyphen and the page does not ship the starter sentences', (
   assert.doesNotMatch(client, /window\.alert/);
   assert.doesNotMatch(client, /spending\.css|trading/);
   const css = fs.readFileSync('src/styles/year.css', 'utf8');
-  const allowed = new Set([0, 1, 2, 4, 8, 12, 16, 24, 32, 40, 48, 64, 80, 96, 384, 768]);
+  const allowed = new Set([0, 1, 2, 4, 8, 12, 16, 24, 32, 40, 48, 64, 80, 96, 384, 1152]);
   for (const match of css.matchAll(/(-?\d+(?:\.\d+)?)px/g)) {
     assert.ok(allowed.has(Number(match[1])), `spacing ${match[1]}px`);
   }
+  const monthsRule = css.match(/\.year-months\s*\{[^}]*\}/);
+  assert.ok(monthsRule);
+  assert.match(monthsRule[0], /grid-template-columns:\s*1fr 1fr 1fr 1fr 1fr 1fr;/);
+  assert.match(css, /width:\s*1152px/);
   assert.match(css, /Manrope/);
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /cubic-bezier\(0\.22, 1, 0\.36, 1\)/);

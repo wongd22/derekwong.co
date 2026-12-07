@@ -339,7 +339,7 @@ body:has(.year-shell) {
 }
 
 .year-board {
-  width: 768px;
+  width: 1152px;
   padding: 32px;
   display: flex;
   flex-direction: column;
@@ -370,14 +370,14 @@ body:has(.year-shell) {
 .year-goals,
 .year-habits {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
   gap: 16px;
 }
 
 .year-adventures,
 .year-months {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr 1fr 1fr 1fr;
   gap: 16px;
 }
 

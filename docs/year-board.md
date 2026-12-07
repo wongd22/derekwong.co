@@ -23,7 +23,7 @@ The Keep Going hub has a Year card. The card does not show goals, marks, or note
 
 Styles live in `src/styles/year.css` and apply only under `.year-shell`, plus a `body:has(.year-shell)` rule so the black site background does not show through while this route is open. Spending, recipes, and the rest of the site keep their own look. Type is Manrope, already used by the other private tools, loaded from `@fontsource/manrope`. Chinese falls through to PingFang TC or Noto Sans TC. This page does not add a second type family. It does not use Inter, Roboto, Arial, Helvetica, or Open Sans, and it does not use a background gradient or italic type.
 
-The board is a fixed layout, 768px wide, not an infinite canvas. The calendar is the middle of that layout: twelve months, Sunday first, every day of 2027. A day can take one mark: Karen and family, training, trip, or ScoreLab. The mark is a flat color. An unmarked day has no fill.
+The board is a fixed layout, 1152px wide, not an infinite canvas. The calendar is the middle of that layout: twelve months in two rows of six, January through June then July through December, Sunday first, every day of 2027. The wider board is what makes six months across stay legible. Fit year still scales the whole board into the window. After that, pinch and pan, including left and right, to look closer. A day can take one mark: Karen and family, training, trip, or ScoreLab. The mark is a flat color. An unmarked day has no fill.
 
 ### Moving around
 
