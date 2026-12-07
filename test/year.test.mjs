@@ -11,8 +11,9 @@ import { handleLogin } from '../server/spending/handler.js';
 import { resetYearState, routeYear } from '../server/year/handler.js';
 import { createFileStore } from '../server/year/file.js';
 import { chunkText, createNotionStore, pageTitle } from '../server/year/notion.js';
+import { daysInRange, defaultTrips } from '../shared/year/defaults.js';
 import { presentBoard } from '../server/year/present.js';
-import { STARTER_TITLES, starterBoard } from '../server/year/starter.js';
+import { starterBoard } from '../server/year/starter.js';
 
 function contrast(hexA, hexB) {
   const lin = (hex) => {
@@ -153,23 +154,44 @@ test('sanitize keeps the slot structure and drops anything that is not a 2027 ma
   assert.equal(sanitizeBoard(emptyBoard()).goals.every((goal) => goal.title === ''), true);
 });
 
-test('starter labels are seeds, and misogi adventures and habits start empty', () => {
+test('the default board is the written 2027 content, with Karen trips and no solo Barcelona', () => {
   const board = presentBoard(starterBoard());
-  assert.deepEqual(board.goals.map((goal) => goal.title), STARTER_TITLES);
-  assert.equal(board.goals.every((goal) => goal.starter), true);
+  assert.deepEqual(board.goals.map((goal) => goal.title), [
+    'Present at home with Karen.',
+    'Pharma at a high standard, then leave it.',
+    'One concrete ScoreLab milestone.',
+    'Train consistently, not perfectly.',
+  ]);
+  assert.match(board.goals[0].note, /Phone away after 6pm/);
+  assert.match(board.goals[2].note, /HK\$1M/);
+  assert.equal(board.goals.every((goal) => goal.starter), false);
   assert.equal(board.misogi.title, '');
   assert.equal(board.misogi.note, '');
   assert.equal(board.adventures.every((item) => item.title === '' && item.note === ''), true);
-  assert.equal(board.habits.every((item) => item.title === '' && item.note === ''), true);
-  assert.equal(board.adventures.map((item) => item.label).join(','), 'January,March,May,July,September,November');
+  assert.deepEqual(board.habits.map((habit) => habit.title), [
+    'Phone down after 6pm on weekdays.',
+    "10-minute floor reset on days I don't train.",
+    '15-minute Sunday review of the board.',
+    'Three lines in the journal each night.',
+  ]);
   assert.equal(board.habits[0].label, 'January to March');
-  const edited = presentBoard(sanitizeBoard({
-    ...board,
-    goals: board.goals.map((goal, index) => (index === 0 ? { ...goal, title: 'A different aim' } : goal)),
-  }));
-  assert.equal(edited.goals[0].starter, false);
-  assert.equal(edited.goals[1].starter, true);
-  for (const title of STARTER_TITLES) assert.equal(title.includes('-'), false);
+  assert.deepEqual(defaultTrips.map((trip) => trip.name), ['New Zealand', 'Seoul', 'Vancouver', 'Egypt', 'USA']);
+  assert.deepEqual(daysInRange('2027-01-02', '2027-01-10'), [
+    '2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05', '2027-01-06',
+    '2027-01-07', '2027-01-08', '2027-01-09', '2027-01-10',
+  ]);
+  for (const key of daysInRange('2027-01-02', '2027-01-10')) assert.equal(board.marks[key], 'trip');
+  for (const key of daysInRange('2027-04-22', '2027-04-28')) assert.equal(board.marks[key], 'trip');
+  for (const key of daysInRange('2027-10-11', '2027-10-17')) assert.equal(board.marks[key], 'karenAway');
+  for (const key of daysInRange('2027-11-20', '2027-11-26')) assert.equal(board.marks[key], 'karenAwayTentative');
+  for (const key of daysInRange('2027-12-14', '2027-12-22')) assert.equal(board.marks[key], 'karenAway');
+  assert.equal(board.marks['2027-01-01'], undefined);
+  assert.equal(board.marks['2027-01-11'], undefined);
+  assert.equal(board.marks['2027-01-15'], undefined);
+  assert.equal(JSON.stringify(board).includes('Barcelona'), false);
+  const saved = sanitizeBoard(board);
+  assert.equal(saved.trips.find((trip) => trip.id === 'egypt').tentative, true);
+  assert.equal(saved.marks['2027-01-02'], 'trip');
 });
 
 test('ui copy has no hyphen and the page does not ship the starter sentences', () => {
@@ -213,10 +235,13 @@ test('ui copy has no hyphen and the page does not ship the starter sentences', (
   assert.ok(contrast(muted, paper) >= 4.5);
   const day = css.match(/--day:\s*(#[0-9a-f]{6})/)[1];
   assert.ok(contrast(ink, day) >= 4.5);
-  for (const name of ['family', 'training', 'trip', 'scorelab']) {
+  for (const name of ['family', 'training', 'trip', 'scorelab', 'karen-away']) {
     const color = css.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`))[1];
     assert.ok(contrast(onMark, color) >= 4.5, name);
   }
+  const wash = css.match(/--karen-away-wash:\s*(#[0-9a-f]{6})/)[1];
+  assert.ok(contrast(ink, wash) >= 4.5);
+  assert.match(css, /is-karenAwayTentative[\s\S]*dashed/);
 });
 
 test('the year route is gated like the other private tools', () => {

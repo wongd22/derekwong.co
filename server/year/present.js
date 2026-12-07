@@ -1,12 +1,11 @@
 import { copy } from '../../shared/year/copy.js';
-import { STARTER_TITLES } from './starter.js';
 
 export function presentBoard(board) {
   return {
     ...board,
     goals: board.goals.map((goal) => ({
       ...goal,
-      starter: STARTER_TITLES.includes(goal.title),
+      starter: false,
     })),
     adventures: board.adventures.map((item) => ({
       ...item,

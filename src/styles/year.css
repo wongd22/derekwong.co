@@ -15,6 +15,8 @@ body:has(.year-shell) {
   --training: #245c40;
   --trip: #244862;
   --scorelab: #5e4a16;
+  --karen-away: #5c4560;
+  --karen-away-wash: #efe6ee;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
   height: 100dvh;
@@ -427,6 +429,12 @@ body:has(.year-shell) {
   color: var(--muted);
 }
 
+.year-trip-name {
+  margin: 0;
+  padding: 0 8px;
+  color: var(--muted);
+}
+
 .year-month-name {
   width: 100%;
   min-height: 32px;
@@ -474,6 +482,13 @@ body:has(.year-shell) {
 .year-day.is-training { background: var(--training); color: var(--on-mark); }
 .year-day.is-trip { background: var(--trip); color: var(--on-mark); }
 .year-day.is-scorelab { background: var(--scorelab); color: var(--on-mark); }
+.year-day.is-karenAway { background: var(--karen-away); color: var(--on-mark); }
+.year-day.is-karenAwayTentative {
+  background: var(--karen-away-wash);
+  color: var(--ink);
+  border-style: dashed;
+  border-color: var(--karen-away);
+}
 
 .year-day.is-today,
 .year-day.is-selected {
@@ -512,6 +527,11 @@ body:has(.year-shell) {
 .year-swatch.is-training { background: var(--training); }
 .year-swatch.is-trip { background: var(--trip); }
 .year-swatch.is-scorelab { background: var(--scorelab); }
+.year-swatch.is-karenAway { background: var(--karen-away); }
+.year-swatch.is-karenAwayTentative {
+  background: var(--karen-away-wash);
+  border: 1px dashed var(--karen-away);
+}
 
 .year-skeleton {
   display: flex;
@@ -581,6 +601,13 @@ body:has(.year-shell) {
 .year-mark.is-on.is-training { background: var(--training); color: var(--on-mark); border-color: var(--training); }
 .year-mark.is-on.is-trip { background: var(--trip); color: var(--on-mark); border-color: var(--trip); }
 .year-mark.is-on.is-scorelab { background: var(--scorelab); color: var(--on-mark); border-color: var(--scorelab); }
+.year-mark.is-on.is-karenAway { background: var(--karen-away); color: var(--on-mark); border-color: var(--karen-away); }
+.year-mark.is-on.is-karenAwayTentative {
+  background: var(--karen-away-wash);
+  color: var(--ink);
+  border-style: dashed;
+  border-color: var(--karen-away);
+}
 .year-mark.is-on.is-none { background: var(--ink); color: var(--on-mark); border-color: var(--ink); }
 
 @media (prefers-reduced-motion: reduce) {

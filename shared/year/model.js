@@ -33,6 +33,7 @@ export function emptyBoard() {
     adventures: ADVENTURE_IDS.map((id) => ({ id, title: '', note: '' })),
     habits: HABIT_IDS.map((id) => ({ id, title: '', note: '' })),
     marks: {},
+    trips: [],
   };
 }
 
@@ -89,6 +90,27 @@ export function sanitizeBoard(input) {
     ? input.updatedAt
     : null;
 
+  const trips = [];
+  const seenTrips = new Set();
+  const incomingTrips = Array.isArray(input?.trips) ? input.trips : [];
+  for (const trip of incomingTrips) {
+    if (trips.length >= 12) break;
+    const id = cleanId(trip?.id);
+    const start = parseDateKey(trip?.start);
+    const end = parseDateKey(trip?.end);
+    if (!id || seenTrips.has(id) || !start || !end || start.key > end.key) continue;
+    if (!MARK_IDS.includes(trip?.mark)) continue;
+    seenTrips.add(id);
+    trips.push({
+      id,
+      name: clip(trip?.name, 40),
+      start: start.key,
+      end: end.key,
+      mark: trip.mark,
+      tentative: Boolean(trip?.tentative),
+    });
+  }
+
   return {
     kind: 'year-board',
     year: YEAR,
@@ -104,6 +126,7 @@ export function sanitizeBoard(input) {
       return { id, ...textBlock(found, 140) };
     }),
     marks,
+    trips,
   };
 }
 

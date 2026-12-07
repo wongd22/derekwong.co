@@ -1,18 +1,22 @@
+import { daysInRange, defaultGoals, defaultHabits, defaultTrips } from '../../shared/year/defaults.js';
 import { emptyBoard } from '../../shared/year/model.js';
-
-// Seeds only. They are editable labels, not decisions Derek has already made.
-export const STARTER_TITLES = [
-  'Presence at home with Karen and family',
-  'Do the pharma job at a high standard and leave it',
-  'One concrete ScoreLab 2027 milestone',
-  'Exercise consistency, without a physique verdict',
-];
 
 export function starterBoard() {
   const board = emptyBoard();
   board.goals = board.goals.map((goal, index) => ({
     ...goal,
-    title: STARTER_TITLES[index] || '',
+    title: defaultGoals[index]?.title || '',
+    note: defaultGoals[index]?.note || '',
   }));
+  board.habits = board.habits.map((habit, index) => ({
+    ...habit,
+    title: defaultHabits[index]?.title || '',
+  }));
+  board.trips = defaultTrips.map((trip) => ({ ...trip }));
+  for (const trip of board.trips) {
+    for (const key of daysInRange(trip.start, trip.end)) {
+      board.marks[key] = trip.mark;
+    }
+  }
   return board;
 }

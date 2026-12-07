@@ -1,10 +1,23 @@
 import { Plus } from '@phosphor-icons/react';
-import { buildYear, neighborInYear } from '../../../shared/year/calendar.js';
+import { buildYear, neighborInYear, parseDateKey } from '../../../shared/year/calendar.js';
 import { copy } from '../../../shared/year/copy.js';
 import { GOAL_MAX } from '../../../shared/year/model.js';
 import { useYearCanvas } from './Canvas.jsx';
 
 const MONTHS = buildYear();
+
+function tripsInMonth(trips, month) {
+  return (trips || []).filter((trip) => {
+    const start = parseDateKey(trip.start);
+    const end = parseDateKey(trip.end);
+    if (!start || !end) return false;
+    return start.month <= month && end.month >= month;
+  });
+}
+
+function tripCaption(trip) {
+  return trip.tentative ? `${trip.name}, tentative` : trip.name;
+}
 
 function Card({ id, kicker, title, note, starter, onOpen }) {
   const canvas = useYearCanvas();
@@ -34,9 +47,10 @@ function Card({ id, kicker, title, note, starter, onOpen }) {
   );
 }
 
-function DayButton({ cell, mark, today, selected, onOpen }) {
+function DayButton({ cell, mark, today, selected, onOpen, tripName }) {
   const canvas = useYearCanvas();
-  const label = `${cell.day} ${copy.months[cell.month - 1]}, ${mark ? copy.marks[mark] : copy.dayEmpty}`;
+  const detail = tripName || (mark ? copy.marks[mark] : copy.dayEmpty);
+  const label = `${cell.day} ${copy.months[cell.month - 1]}, ${detail}`;
   const classes = [
     'year-day',
     mark ? `is-${mark}` : '',
@@ -130,7 +144,9 @@ export default function Board({ board, todayKey, selectedKey, onOpen, onAddGoal 
         <h2 id="year-calendar" className="heading-6">{copy.theYear}</h2>
         <p className="caption-2">{copy.yearHint}</p>
         <div className="year-months">
-          {MONTHS.map((month) => (
+          {MONTHS.map((month) => {
+            const labels = tripsInMonth(board.trips, month.month).map(tripCaption);
+            return (
             <article key={month.month} className="year-month" data-month-frame={month.month}>
               <button
                 type="button"
@@ -143,6 +159,7 @@ export default function Board({ board, todayKey, selectedKey, onOpen, onAddGoal 
                 <span className="sr-only">{copy.showMonth} </span>
                 {copy.months[month.month - 1]}
               </button>
+              {labels.length ? <p className="caption-5 year-trip-name">{labels.join('. ')}</p> : null}
               <div className="year-weekdays" aria-hidden="true">
                 {copy.weekdays.map((name) => (
                   <span key={name} className="caption-5">{name}</span>
@@ -157,6 +174,10 @@ export default function Board({ board, todayKey, selectedKey, onOpen, onAddGoal 
                       key={cell.key}
                       cell={cell}
                       mark={board.marks[cell.key]}
+                      tripName={(() => {
+                        const trip = (board.trips || []).find((item) => item.start <= cell.key && cell.key <= item.end);
+                        return trip ? tripCaption(trip) : '';
+                      })()}
                       today={cell.key === todayKey}
                       selected={cell.key === selectedKey}
                       onOpen={() => onOpen({ type: 'day', id: cell.key })}
@@ -165,7 +186,8 @@ export default function Board({ board, todayKey, selectedKey, onOpen, onAddGoal 
                 ))}
               </div>
             </article>
-          ))}
+            );
+          })}
         </div>
         <ul className="year-legend">
           {Object.entries(copy.marks).map(([id, label]) => (

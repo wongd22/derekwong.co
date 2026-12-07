@@ -1,6 +1,6 @@
 // UI copy for the year board. No hyphen characters in these strings.
 
-export const MARK_IDS = ['family', 'training', 'trip', 'scorelab'];
+export const MARK_IDS = ['family', 'training', 'trip', 'scorelab', 'karenAway', 'karenAwayTentative'];
 
 export const copy = {
   title: '2027',
@@ -52,7 +52,7 @@ export const copy = {
   noMark: 'No mark',
   close: 'Close',
   titleLabel: 'Title',
-  noteLabel: 'Note',
+  noteLabel: 'Details',
   notePlaceholder: 'What this looks like',
   removeGoal: 'Remove this goal',
   goalEditor: 'Edit goal',
@@ -80,8 +80,10 @@ export const copy = {
   marks: {
     family: 'Karen and family',
     training: 'Training',
-    trip: 'Trip',
+    trip: 'Trip together',
     scorelab: 'ScoreLab',
+    karenAway: 'Karen away',
+    karenAwayTentative: 'Karen away, tentative',
   },
   adventureLabels: {
     a1: 'January',

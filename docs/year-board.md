@@ -6,14 +6,7 @@ Zoomed out, the page is one designed board: goal cards, one Misogi, the 2027 cal
 
 It is not a drawing tool, not a grade, and not a habit tracker. Empty days stay empty. There is no red for a missed day, no streak, and no score. Trading, daily pharma tasks, and money totals are not on this board.
 
-The four goal cards start with labels for themes that were already in discussion. They are starter text, not decisions that have been made:
-
-- Presence at home with Karen and family
-- Do the pharma job at a high standard and leave it
-- One concrete ScoreLab 2027 milestone
-- Exercise consistency, without a physique verdict
-
-Misogi, the six adventures, and the four habits start empty. Anything written there was typed on the board.
+The goals, the four habits, and the trips with Karen are the default content in the repo. Misogi and the six adventures start empty. Derek can still edit any of it on the board. A save writes that edit to Notion. Until that first save, the page shows the file, not a blank set of cards.
 
 ## Frontend architecture
 
@@ -23,7 +16,7 @@ The Keep Going hub has a Year card. The card does not show goals, marks, or note
 
 Styles live in `src/styles/year.css` and apply only under `.year-shell`, plus a `body:has(.year-shell)` rule so the black site background does not show through while this route is open. Spending, recipes, and the rest of the site keep their own look. Type is Manrope, already used by the other private tools, loaded from `@fontsource/manrope`. Chinese falls through to PingFang TC or Noto Sans TC. This page does not add a second type family. It does not use Inter, Roboto, Arial, Helvetica, or Open Sans, and it does not use a background gradient or italic type.
 
-The board is a fixed layout, 1152px wide, not an infinite canvas. The calendar is the middle of that layout: twelve months in two rows of six, January through June then July through December, Sunday first, every day of 2027. The wider board is what makes six months across stay legible. Fit year still scales the whole board into the window. After that, pinch and pan, including left and right, to look closer. A day can take one mark: Karen and family, training, trip, or ScoreLab. The mark is a flat color. An unmarked day has no fill.
+The board is a fixed layout, 1152px wide, not an infinite canvas. The calendar is the middle of that layout: twelve months in two rows of six, January through June then July through December, Sunday first, every day of 2027. The wider board is what makes six months across stay legible. Fit year still scales the whole board into the window. After that, pinch and pan, including left and right, to look closer. A day can take one mark: Karen and family, training, trip together, ScoreLab, or Karen away. Karen away that is still tentative is a lighter dashed day. An unmarked day has no fill. A month that holds a trip shows the place name under the month. Derek's solo Barcelona trip is not on the board.
 
 ### Moving around
 
@@ -64,13 +57,25 @@ The store that matches the private tools is Notion, behind the same cookie as re
 | What is stored | One JSON code block on that page |
 | Optional pin | `YEAR_BOARD_PAGE_ID` |
 
-The JSON holds the goals (four to eight), the Misogi, six adventure slots, four habit slots, and a map of `YYYY-MM-DD` to a mark. The server drops unknown marks, dates outside 2027, and fields it does not know. Adventure months and habit quarters are fixed by id. The client cannot rename January into a finished adventure by editing the slot label.
+The JSON holds the goals (four to eight), the Misogi, six adventure slots, four habit slots, the trip list, and a map of `YYYY-MM-DD` to a mark. The server drops unknown marks, dates outside 2027, and fields it does not know. Adventure months and habit quarters are fixed by id. The client cannot rename January into a finished adventure by editing the slot label.
+
+### Default content
+
+`shared/year/defaults.js` is the board before any Notion page exists. Change goals, habit lines, and trips there. Each trip is a name, an inclusive `start` and `end` (`2027-01-02` through `2027-01-10` is 2 January to 10 January), and a mark:
+
+| Mark | Meaning |
+| --- | --- |
+| `trip` | A trip Derek and Karen take together. Drawn as Trip together. |
+| `karenAway` | Karen is away. Derek's own solo trips are not listed. |
+| `karenAwayTentative` | The same, still tentative. Egypt uses this. It draws lighter, with a dashed edge. |
+
+The file fills those days when it builds the default board. Editing a day on the phone changes the saved copy. It does not rewrite `defaults.js`. After the first successful save, Notion is what the phone loads. To see a new default again, there has to be no saved `2027 year board` page.
+
+The starter labels are not used anymore. Clearing a title and saving leaves it empty. The server does not put the default text back over a saved board.
 
 On the first save, the server searches for a page with that exact title. If it is missing, it tries to create the page at the workspace root. If the integration is not allowed to do that, it creates the page under the parent page of the recipe database, which is the page this integration can already see. Derek can move the page in Notion after that. Setting `YEAR_BOARD_PAGE_ID` skips the search and uses that page only.
 
 Reads are cached in the function for about 60 seconds. `fresh=1` bypasses the cache. A second device that saves in the meantime returns 409. The page then offers **Load the saved board** or **Keep my edits**. It does not silently overwrite the other device.
-
-The starter labels are added only when nothing has been saved yet. Clearing a title and saving leaves it empty. The server does not put the starter text back.
 
 ### What is not cross device
 
