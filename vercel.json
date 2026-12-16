@@ -7,7 +7,9 @@
       { "source": "/spending", "destination": "/index.html" },
       { "source": "/recipes", "destination": "/index.html" },
       { "source": "/recipes/:path*", "destination": "/index.html" },
-      { "source": "/year", "destination": "/index.html" }
+      { "source": "/year", "destination": "/index.html" },
+      { "source": "/scoreboard", "destination": "/index.html" },
+      { "source": "/scoreboard/:path*", "destination": "/index.html" }
     ],
     "headers": [
       {
@@ -20,6 +22,10 @@
       },
       {
         "source": "/manifest.webmanifest",
+        "headers": [{ "key": "Content-Type", "value": "application/manifest+json" }, { "key": "Cache-Control", "value": "no-cache" }]
+      },
+      {
+        "source": "/scoreboard.webmanifest",
         "headers": [{ "key": "Content-Type", "value": "application/manifest+json" }, { "key": "Cache-Control", "value": "no-cache" }]
       },
       {

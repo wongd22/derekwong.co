@@ -23,8 +23,15 @@ const HUB = {
   icon: '/icon-180.png',
 };
 
+const SCOREBOARD = {
+  manifest: '/scoreboard.webmanifest',
+  title: 'Scoreboard',
+  icon: '/icon-180.png',
+};
+
 export function pwaProfile(pathname) {
   if (pathname === '/shopping' || pathname.startsWith('/shopping/')) return SHOPPING;
   if (pathname === '/trading-rituals') return RITUALS;
+  if (pathname === '/scoreboard' || pathname.startsWith('/scoreboard/')) return SCOREBOARD;
   return HUB;
 }
