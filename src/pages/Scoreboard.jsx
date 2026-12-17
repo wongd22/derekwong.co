@@ -62,7 +62,7 @@ function clockName(state) {
 
 function Dots({ count }) {
   return (
-    <span className="dots">
+    <span className="dots dots-col">
       {Array.from({ length: TIMEOUT_DOTS }, (_, index) => (
         <i key={index} className={index < Math.min(count, TIMEOUT_DOTS) ? 'is-on' : ''} />
       ))}
@@ -70,35 +70,29 @@ function Dots({ count }) {
   );
 }
 
-function PeriodFace({ label }) {
-  if (/^\d$/.test(label)) return <LedNumber chars={[label]} tone="amber" className="sb-period-digits" />;
-  return <span className="sb-ot">{label}</span>;
+function PeriodPips({ index, count, label }) {
+  const inOvertime = index >= count;
+  return (
+    <div className="sb-period" aria-label={`Period ${label}`}>
+      <span className="tag">Period</span>
+      <div className="sb-pips">
+        {Array.from({ length: count }, (_, pip) => (
+          <span key={pip} className={pip === index ? 'pip is-on' : 'pip'}>{pip + 1}</span>
+        ))}
+        {inOvertime ? <span className="pip is-on">{label}</span> : null}
+      </div>
+    </div>
+  );
 }
 
-function TeamMeta({ name, fouls, bonus, timeouts, showFouls, showTimeouts, side }) {
-  const foul = showFouls ? (
-    <div className="sb-stat">
-      <span className="tag">Fouls</span>
-      <LedNumber chars={foulSlots(fouls)} tone="amber" className="sb-foul-digits" />
-    </div>
-  ) : null;
-  const lamp = showFouls ? (
-    <div className="sb-stat">
+function BonusMark({ on, side }) {
+  const place = side === 'Home' ? 'sb-bonus-home' : 'sb-bonus-guest';
+  return (
+    <div className={`${on ? 'sb-bonus is-on' : 'sb-bonus'} ${place}`} aria-label={on ? `${side} bonus` : `${side} bonus off`}>
       <span className="tag">Bonus</span>
-      <i className={bonus ? 'lamp is-on' : 'lamp'} />
+      <span className="bonus-bars" aria-hidden="true"><i /><i /><i /><i /></span>
     </div>
-  ) : null;
-  const dots = showTimeouts ? (
-    <div className="sb-stat">
-      <span className="tag">Timeouts</span>
-      <Dots count={timeouts} />
-    </div>
-  ) : null;
-  const label = `${name}, ${fouls} fouls${bonus ? ', bonus' : ''}, ${timeouts} timeouts left`;
-  if (side === 'guest') {
-    return <div className="sb-meta" role="group" aria-label={label}>{dots}{lamp}{foul}</div>;
-  }
-  return <div className="sb-meta" role="group" aria-label={label}>{foul}{lamp}{dots}</div>;
+  );
 }
 
 function useStayAwake(active) {
@@ -528,6 +522,47 @@ export default function Scoreboard() {
       <p className="sb-sr" aria-live="polite">{live}</p>
 
       <div className="sb-board">
+        <div className="sb-ops sb-chrome sb-keys">
+          <button type="button" className="key key-gray" onPointerDown={onExit}>Exit</button>
+          <button
+            type="button"
+            className="key key-amber"
+            ref={amberRef}
+            data-key={mode}
+            onPointerDown={onClock}
+            aria-label={mode === 'next' ? 'Next period' : mode === 'running' ? 'Stop clock' : 'Start clock'}
+          >
+            <svg className="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+            <svg className="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
+            <span className="icon-next">Next</span>
+          </button>
+        </div>
+        <div className="sb-tools sb-chrome">
+          <button type="button" className="key key-gray" onPointerDown={onUndo} disabled={!match.history.length}>Undo</button>
+          <div className="sb-nudge">
+            <button type="button" className="nudge" onPointerDown={(event) => onAdjust(-1000, event)} disabled={match.game.running}>−1s</button>
+            <button type="button" className="nudge" onPointerDown={(event) => onAdjust(1000, event)} disabled={match.game.running}>+1s</button>
+          </div>
+          <button type="button" className="key-icon" onPointerDown={onFull} aria-label="Full screen">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5" /></svg>
+          </button>
+          <button
+            type="button"
+            className="key-icon key-settings"
+            aria-label="Settings"
+            disabled={match.game.running}
+            onPointerDown={(event) => {
+              if (event.button > 0 || matchRef.current.game.running) return;
+              event.preventDefault();
+              setSettingsOpen(true);
+              setDemoOpen(false);
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /><circle cx="8" cy="6" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="10" cy="18" r="1.6" /></svg>
+          </button>
+        </div>
+
+        {match.settings.showFouls ? <BonusMark on={homeBonus} side="Home" /> : <div className="sb-bonus sb-bonus-home" />}
         <div className="sb-clock">
           <button
             type="button"
@@ -537,34 +572,34 @@ export default function Scoreboard() {
             aria-label={clockName(match)}
           >
             <span className="sb-clock-frame" ref={clockFrameRef} data-running={match.game.running ? '1' : '0'}>
-              <ClockReadout ref={gameReadoutRef} tone="white" mode="clock" />
+              <ClockReadout ref={gameReadoutRef} tone="red" mode="clock" />
             </span>
           </button>
         </div>
+        {match.settings.showFouls ? <BonusMark on={guestBonus} side="Guest" /> : <div className="sb-bonus sb-bonus-guest" />}
+
+        {match.settings.showTimeouts ? (
+          <div className="sb-timeouts sb-timeouts-home" aria-label={`${match.home.name || 'Home'} timeouts left ${match.home.timeouts}`}>
+            <span className="tag">T/O</span>
+            <Dots count={match.home.timeouts} />
+          </div>
+        ) : <div className="sb-timeouts sb-timeouts-home" />}
+        {match.settings.showFouls ? (
+          <div className="sb-fouls sb-fouls-home" aria-label={`${match.home.name || 'Home'} fouls ${match.home.fouls}`}>
+            <span className="tag">Fouls</span>
+            <LedNumber chars={foulSlots(match.home.fouls)} tone="amber" className="sb-foul-digits" />
+          </div>
+        ) : <div className="sb-fouls sb-fouls-home" />}
 
         <section className="sb-team sb-home" aria-label="Home">
           <h2 className="sb-name">{match.home.name || 'HOME'}</h2>
           <div className={`sb-score-frame${flash === 'home' ? ' is-flash' : ''}`} role="img" aria-label={`Home score ${match.home.score}`}>
             <LedNumber chars={scoreSlots(match.home.score)} tone="orange" />
           </div>
-          <TeamMeta
-            name={match.home.name || 'Home'}
-            fouls={match.home.fouls}
-            bonus={homeBonus}
-            timeouts={match.home.timeouts}
-            showFouls={match.settings.showFouls}
-            showTimeouts={match.settings.showTimeouts}
-            side="home"
-          />
         </section>
 
         <div className="sb-mid">
-          <div className="sb-period">
-            <span className="tag">Period</span>
-            <div className="sb-period-frame" aria-label={`Period ${label}`}>
-              <PeriodFace label={label} />
-            </div>
-          </div>
+          <PeriodPips index={match.periodIndex} count={match.settings.periodCount} label={label} />
           {match.settings.showPossession ? (
             <div className="sb-arrows">
               <button
@@ -598,7 +633,8 @@ export default function Scoreboard() {
               onPointerCancel={(event) => finishShot(event, false)}
               onContextMenu={(event) => event.preventDefault()}
             >
-              <ClockReadout ref={shotReadoutRef} tone="red" mode="shot" />
+              <span className="tag">Shot clock</span>
+              <ClockReadout ref={shotReadoutRef} tone="green" mode="shot" />
             </button>
           ) : null}
         </div>
@@ -608,57 +644,20 @@ export default function Scoreboard() {
           <div className={`sb-score-frame${flash === 'guest' ? ' is-flash' : ''}`} role="img" aria-label={`Guest score ${match.guest.score}`}>
             <LedNumber chars={scoreSlots(match.guest.score)} tone="orange" />
           </div>
-          <TeamMeta
-            name={match.guest.name || 'Guest'}
-            fouls={match.guest.fouls}
-            bonus={guestBonus}
-            timeouts={match.guest.timeouts}
-            showFouls={match.settings.showFouls}
-            showTimeouts={match.settings.showTimeouts}
-            side="guest"
-          />
         </section>
 
-        <div className="sb-nudge sb-chrome">
-          <button type="button" className="nudge" onPointerDown={(event) => onAdjust(-1000, event)} disabled={match.game.running}>−1s</button>
-          <button type="button" className="nudge" onPointerDown={(event) => onAdjust(-100, event)} disabled={match.game.running}>−0.1s</button>
-          <button type="button" className="nudge" onPointerDown={(event) => onAdjust(100, event)} disabled={match.game.running}>+0.1s</button>
-          <button type="button" className="nudge" onPointerDown={(event) => onAdjust(1000, event)} disabled={match.game.running}>+1s</button>
-        </div>
-
-        <div className="sb-keys sb-chrome">
-          <button type="button" className="key key-gray" onPointerDown={onExit}>Exit</button>
-          <button
-            type="button"
-            className="key key-amber"
-            ref={amberRef}
-            data-key={mode}
-            onPointerDown={onClock}
-            aria-label={mode === 'next' ? 'Next period' : mode === 'running' ? 'Stop clock' : 'Start clock'}
-          >
-            <svg className="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-            <svg className="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
-            <span className="icon-next">Next</span>
-          </button>
-          <button type="button" className="key key-gray" onPointerDown={onUndo} disabled={!match.history.length}>Undo</button>
-          <button type="button" className="key-icon" onPointerDown={onFull} aria-label="Full screen">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5" /></svg>
-          </button>
-          <button
-            type="button"
-            className="key-icon key-settings"
-            aria-label="Settings"
-            disabled={match.game.running}
-            onPointerDown={(event) => {
-              if (event.button > 0 || matchRef.current.game.running) return;
-              event.preventDefault();
-              setSettingsOpen(true);
-              setDemoOpen(false);
-            }}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /><circle cx="8" cy="6" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="10" cy="18" r="1.6" /></svg>
-          </button>
-        </div>
+        {match.settings.showFouls ? (
+          <div className="sb-fouls sb-fouls-guest" aria-label={`${match.guest.name || 'Guest'} fouls ${match.guest.fouls}`}>
+            <span className="tag">Fouls</span>
+            <LedNumber chars={foulSlots(match.guest.fouls)} tone="amber" className="sb-foul-digits" />
+          </div>
+        ) : <div className="sb-fouls sb-fouls-guest" />}
+        {match.settings.showTimeouts ? (
+          <div className="sb-timeouts sb-timeouts-guest" aria-label={`${match.guest.name || 'Guest'} timeouts left ${match.guest.timeouts}`}>
+            <span className="tag">T/O</span>
+            <Dots count={match.guest.timeouts} />
+          </div>
+        ) : <div className="sb-timeouts sb-timeouts-guest" />}
       </div>
 
       <button
