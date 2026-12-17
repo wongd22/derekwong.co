@@ -26,6 +26,10 @@
           manifest = '/rituals.webmanifest';
           icon = '/rituals-icon-180.png';
           title = 'Rituals';
+        } else if (path === '/scoreboard' || path.indexOf('/scoreboard/') === 0) {
+          manifest = '/scoreboard.webmanifest';
+          icon = '/icon-180.png';
+          title = 'Scoreboard';
         }
         var manifestLink = document.querySelector('link[rel="manifest"]');
         if (manifestLink) manifestLink.href = manifest;
