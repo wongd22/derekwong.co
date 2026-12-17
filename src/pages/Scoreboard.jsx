@@ -71,15 +71,15 @@ function Dots({ count }) {
 }
 
 function PeriodPips({ index, count, label }) {
-  const inOvertime = index >= count;
+  const slots = Math.max(count, 5);
+  const active = index >= count ? slots - 1 : index;
   return (
     <div className="sb-period" aria-label={`Period ${label}`}>
       <span className="tag">Period</span>
       <div className="sb-pips">
-        {Array.from({ length: count }, (_, pip) => (
-          <span key={pip} className={pip === index ? 'pip is-on' : 'pip'}>{pip + 1}</span>
+        {Array.from({ length: slots }, (_, pip) => (
+          <span key={pip} className={pip === active ? 'pip is-on' : 'pip'}>{pip + 1}</span>
         ))}
-        {inOvertime ? <span className="pip is-on">{label}</span> : null}
       </div>
     </div>
   );

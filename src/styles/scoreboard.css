@@ -39,10 +39,10 @@ body.sb-lock {
   height: 100%;
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: 34px minmax(78px, 0.34fr) minmax(0, 1fr) minmax(150px, 0.9fr) minmax(0, 1fr) minmax(78px, 0.34fr) 34px;
-  grid-template-rows: minmax(118px, 38%) minmax(0, 1fr);
+  grid-template-columns: 136px minmax(58px, 0.26fr) minmax(0, 1fr) minmax(112px, 0.68fr) minmax(0, 1fr) minmax(58px, 0.26fr) 28px;
+  grid-template-rows: minmax(108px, 36%) minmax(0, 1fr);
   grid-template-areas:
-    "bonusL bonusL clock clock clock bonusR bonusR"
+    "ops bonusL clock clock clock bonusR ."
     "toL foulL home mid guest foulR toR";
   gap: 0.4vh 0.6vw;
   padding:
@@ -204,8 +204,8 @@ body.sb-lock {
   gap: 0.7vh;
 }
 
-.sb-timeouts-home { grid-area: toL; }
-.sb-timeouts-guest { grid-area: toR; }
+.sb-timeouts-home { grid-area: toL; align-items: flex-start; }
+.sb-timeouts-guest { grid-area: toR; align-items: flex-end; }
 
 .sb-timeouts .tag {
   font-size: clamp(10px, 1.7vh, 16px);
@@ -400,15 +400,23 @@ body.sb-lock {
   flex: 0 0 auto;
 }
 
-.sb-ops {
-  position: absolute;
-  z-index: 6;
-  top: calc(6px + env(safe-area-inset-top));
-  left: calc(6px + env(safe-area-inset-left));
+.sb-ops.sb-keys {
+  position: relative;
+  z-index: 2;
+  grid-area: ops;
+  align-self: start;
+  height: auto;
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.sb-ops .key {
+  flex: 0 0 auto;
 }
 
 .sb-tools {
@@ -423,12 +431,17 @@ body.sb-lock {
 }
 
 .sb-ops .key {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  height: 44px;
   min-height: 44px;
   padding: 0 12px;
 }
 
 .sb-ops .key-amber {
-  min-width: 64px;
+  width: 56px;
+  min-width: 56px;
+  padding: 0;
 }
 
 .sb-nudge {
