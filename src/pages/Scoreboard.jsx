@@ -19,7 +19,6 @@ import {
   nextPeriod,
   patchSide,
   resetShot,
-  setPossession,
   shotClockShown,
   STORAGE_KEY,
   tick,
@@ -32,7 +31,6 @@ import { ClockReadout, LedNumber } from '../components/scoreboard/Led.jsx';
 import '../styles/scoreboard.css';
 
 const HOLD_MS = 450;
-const TIMEOUT_DOTS = 5;
 
 function loadMatch() {
   const mono = typeof performance !== 'undefined' ? performance.now() : 0;
@@ -60,37 +58,31 @@ function clockName(state) {
   return 'Start the game clock';
 }
 
-function Dots({ count }) {
-  return (
-    <span className="dots dots-col">
-      {Array.from({ length: TIMEOUT_DOTS }, (_, index) => (
-        <i key={index} className={index < Math.min(count, TIMEOUT_DOTS) ? 'is-on' : ''} />
-      ))}
-    </span>
-  );
-}
-
-function PeriodPips({ index, count, label }) {
-  const slots = Math.max(count, 5);
-  const active = index >= count ? slots - 1 : index;
+function PeriodFace({ label }) {
+  const digit = /^\d$/.test(label);
   return (
     <div className="sb-period" aria-label={`Period ${label}`}>
       <span className="tag">Period</span>
-      <div className="sb-pips">
-        {Array.from({ length: slots }, (_, pip) => (
-          <span key={pip} className={pip === active ? 'pip is-on' : 'pip'}>{pip + 1}</span>
-        ))}
+      <div className="sb-period-box">
+        {digit ? <LedNumber chars={[label]} tone="amber" className="sb-period-digits" /> : <span className="sb-ot">{label}</span>}
       </div>
     </div>
   );
 }
 
-function BonusMark({ on, side }) {
-  const place = side === 'Home' ? 'sb-bonus-home' : 'sb-bonus-guest';
+function FoulBonus({ name, fouls, bonus, side }) {
   return (
-    <div className={`${on ? 'sb-bonus is-on' : 'sb-bonus'} ${place}`} aria-label={on ? `${side} bonus` : `${side} bonus off`}>
-      <span className="tag">Bonus</span>
-      <span className="bonus-bars" aria-hidden="true"><i /><i /><i /><i /></span>
+    <div className={`sb-foot sb-foot-${side}`}>
+      <div className="sb-fouls" aria-label={`${name} fouls ${fouls}`}>
+        <span className="tag">Fouls</span>
+        <div className="sb-foul-box">
+          <LedNumber chars={foulSlots(fouls)} tone="amber" className="sb-foul-digits" />
+        </div>
+      </div>
+      <div className="sb-bonus-inline" aria-label={bonus ? `${name} bonus` : `${name} bonus off`}>
+        <span className="tag">Bonus</span>
+        <span className={bonus ? 'bonus-dots is-on' : 'bonus-dots'} aria-hidden="true"><i /><i /></span>
+      </div>
     </div>
   );
 }
@@ -149,7 +141,6 @@ export default function Scoreboard() {
   const [demoOpen, setDemoOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
-  const [fullHint, setFullHint] = useState(false);
   const [closed, setClosed] = useState(false);
   const [flash, setFlash] = useState(null);
   const [live, setLive] = useState('');
@@ -344,13 +335,13 @@ export default function Scoreboard() {
   }, []);
 
   useEffect(() => {
-    if (closed || demoOpen || settingsOpen || confirmExit || fullHint || match.confirmClock || match.phase === 'ended') {
+    if (closed || demoOpen || settingsOpen || confirmExit || match.confirmClock || match.phase === 'ended') {
       return undefined;
     }
     if (!chrome) return undefined;
     const id = setTimeout(() => setChrome(false), 5000);
     return () => clearTimeout(id);
-  }, [chrome, poke, demoOpen, settingsOpen, confirmExit, fullHint, match.confirmClock, match.phase, closed]);
+  }, [chrome, poke, demoOpen, settingsOpen, confirmExit, match.confirmClock, match.phase, closed]);
 
   useEffect(() => {
     if (!announced.current) {
@@ -403,30 +394,6 @@ export default function Scoreboard() {
     apply((state, at, wall) => resetShot(state, at, wall, 'full'), mono);
   }
 
-  function onPossession(side, event) {
-    if (event.button > 0) return;
-    event.preventDefault();
-    const mono = inputMono(event.timeStamp, performance.now());
-    apply((state, at, wall) => setPossession(state, side, at, wall), mono);
-    reveal();
-  }
-
-  function onAdjust(delta, event) {
-    if (event.button > 0) return;
-    event.preventDefault();
-    const mono = inputMono(event.timeStamp, performance.now());
-    apply((state, at, wall) => adjustGame(state, delta, at, wall), mono);
-    reveal();
-  }
-
-  function onUndo(event) {
-    if (event.button > 0) return;
-    event.preventDefault();
-    const mono = inputMono(event.timeStamp, performance.now());
-    apply((state, at, wall) => undo(state, at, wall), mono);
-    reveal();
-  }
-
   function leave(mono) {
     const current = matchRef.current;
     if (current.game.running) {
@@ -456,18 +423,12 @@ export default function Scoreboard() {
     leave(inputMono(event.timeStamp, performance.now()));
   }
 
-  function onFull(event) {
-    if (event.button > 0) return;
-    event.preventDefault();
-    const node = rootRef.current;
-    const request = node?.requestFullscreen || node?.webkitRequestFullscreen;
-    if (!request) {
-      setFullHint(true);
-      return;
-    }
-    request.call(node).then(() => {
-      screen.orientation?.lock?.('landscape')?.catch(() => {});
-    }).catch(() => setFullHint(true));
+  function nudgeClock(delta) {
+    apply((state, at, wall) => adjustGame(state, delta, at, wall), performance.now());
+  }
+
+  function undoClock() {
+    apply((state, at, wall) => undo(state, at, wall), performance.now());
   }
 
   function changeScore(side, delta, event) {
@@ -522,48 +483,17 @@ export default function Scoreboard() {
       <p className="sb-sr" aria-live="polite">{live}</p>
 
       <div className="sb-board">
-        <div className="sb-ops sb-chrome sb-keys">
-          <button type="button" className="key key-gray" onPointerDown={onExit}>Exit</button>
-          <button
-            type="button"
-            className="key key-amber"
-            ref={amberRef}
-            data-key={mode}
-            onPointerDown={onClock}
-            aria-label={mode === 'next' ? 'Next period' : mode === 'running' ? 'Stop clock' : 'Start clock'}
-          >
-            <svg className="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-            <svg className="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
-            <span className="icon-next">Next</span>
-          </button>
-        </div>
-        <div className="sb-tools sb-chrome">
-          <button type="button" className="key key-gray" onPointerDown={onUndo} disabled={!match.history.length}>Undo</button>
-          <div className="sb-nudge">
-            <button type="button" className="nudge" onPointerDown={(event) => onAdjust(-1000, event)} disabled={match.game.running}>−1s</button>
-            <button type="button" className="nudge" onPointerDown={(event) => onAdjust(1000, event)} disabled={match.game.running}>+1s</button>
+        <section className="sb-side sb-home" aria-label="Home">
+          <h2 className="sb-name">{match.home.name || 'HOME'}</h2>
+          <div className={`sb-score-frame${flash === 'home' ? ' is-flash' : ''}`} role="img" aria-label={`Home score ${match.home.score}`}>
+            <LedNumber chars={scoreSlots(match.home.score)} tone="orange" />
           </div>
-          <button type="button" className="key-icon" onPointerDown={onFull} aria-label="Full screen">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5" /></svg>
-          </button>
-          <button
-            type="button"
-            className="key-icon key-settings"
-            aria-label="Settings"
-            disabled={match.game.running}
-            onPointerDown={(event) => {
-              if (event.button > 0 || matchRef.current.game.running) return;
-              event.preventDefault();
-              setSettingsOpen(true);
-              setDemoOpen(false);
-            }}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /><circle cx="8" cy="6" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="10" cy="18" r="1.6" /></svg>
-          </button>
-        </div>
+          {match.settings.showFouls ? (
+            <FoulBonus name={match.home.name || 'Home'} fouls={match.home.fouls} bonus={homeBonus} side="home" />
+          ) : <div className="sb-foot" />}
+        </section>
 
-        {match.settings.showFouls ? <BonusMark on={homeBonus} side="Home" /> : <div className="sb-bonus sb-bonus-home" />}
-        <div className="sb-clock">
+        <div className="sb-center">
           <button
             type="button"
             className="sb-clock-hit"
@@ -572,56 +502,10 @@ export default function Scoreboard() {
             aria-label={clockName(match)}
           >
             <span className="sb-clock-frame" ref={clockFrameRef} data-running={match.game.running ? '1' : '0'}>
-              <ClockReadout ref={gameReadoutRef} tone="red" mode="clock" />
+              <ClockReadout ref={gameReadoutRef} tone="white" mode="clock" />
             </span>
           </button>
-        </div>
-        {match.settings.showFouls ? <BonusMark on={guestBonus} side="Guest" /> : <div className="sb-bonus sb-bonus-guest" />}
-
-        {match.settings.showTimeouts ? (
-          <div className="sb-timeouts sb-timeouts-home" aria-label={`${match.home.name || 'Home'} timeouts left ${match.home.timeouts}`}>
-            <span className="tag">T/O</span>
-            <Dots count={match.home.timeouts} />
-          </div>
-        ) : <div className="sb-timeouts sb-timeouts-home" />}
-        {match.settings.showFouls ? (
-          <div className="sb-fouls sb-fouls-home" aria-label={`${match.home.name || 'Home'} fouls ${match.home.fouls}`}>
-            <span className="tag">Fouls</span>
-            <LedNumber chars={foulSlots(match.home.fouls)} tone="amber" className="sb-foul-digits" />
-          </div>
-        ) : <div className="sb-fouls sb-fouls-home" />}
-
-        <section className="sb-team sb-home" aria-label="Home">
-          <h2 className="sb-name">{match.home.name || 'HOME'}</h2>
-          <div className={`sb-score-frame${flash === 'home' ? ' is-flash' : ''}`} role="img" aria-label={`Home score ${match.home.score}`}>
-            <LedNumber chars={scoreSlots(match.home.score)} tone="orange" />
-          </div>
-        </section>
-
-        <div className="sb-mid">
-          <PeriodPips index={match.periodIndex} count={match.settings.periodCount} label={label} />
-          {match.settings.showPossession ? (
-            <div className="sb-arrows">
-              <button
-                type="button"
-                className={match.possession === 'home' ? 'arrow is-on' : 'arrow'}
-                aria-pressed={match.possession === 'home'}
-                aria-label="Possession arrow to home"
-                onPointerDown={(event) => onPossession('home', event)}
-              >
-                <svg viewBox="0 0 40 28" aria-hidden="true"><polygon points="36,3 8,14 36,25" /></svg>
-              </button>
-              <button
-                type="button"
-                className={match.possession === 'guest' ? 'arrow is-on' : 'arrow'}
-                aria-pressed={match.possession === 'guest'}
-                aria-label="Possession arrow to guest"
-                onPointerDown={(event) => onPossession('guest', event)}
-              >
-                <svg viewBox="0 0 40 28" aria-hidden="true"><polygon points="4,3 32,14 4,25" /></svg>
-              </button>
-            </div>
-          ) : null}
+          <PeriodFace label={label} />
           {match.settings.showShotClock ? (
             <button
               type="button"
@@ -633,45 +517,64 @@ export default function Scoreboard() {
               onPointerCancel={(event) => finishShot(event, false)}
               onContextMenu={(event) => event.preventDefault()}
             >
-              <span className="tag">Shot clock</span>
-              <ClockReadout ref={shotReadoutRef} tone="green" mode="shot" />
+              <ClockReadout ref={shotReadoutRef} tone="red" mode="shot" />
             </button>
-          ) : null}
+          ) : <div className="sb-shot sb-shot-empty" />}
+          <div className="sb-keys">
+            <button type="button" className="key key-gray" onPointerDown={onExit}>Exit</button>
+            <button
+              type="button"
+              className="key key-amber"
+              ref={amberRef}
+              data-key={mode}
+              onPointerDown={onClock}
+              aria-label={mode === 'next' ? 'Next period' : mode === 'running' ? 'Stop clock' : 'Start clock'}
+            >
+              <svg className="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+              <svg className="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
+              <span className="icon-next">Next</span>
+            </button>
+          </div>
         </div>
 
-        <section className="sb-team sb-guest" aria-label="Guest">
+        <section className="sb-side sb-guest" aria-label="Guest">
           <h2 className="sb-name">{match.guest.name || 'GUEST'}</h2>
           <div className={`sb-score-frame${flash === 'guest' ? ' is-flash' : ''}`} role="img" aria-label={`Guest score ${match.guest.score}`}>
             <LedNumber chars={scoreSlots(match.guest.score)} tone="orange" />
           </div>
+          {match.settings.showFouls ? (
+            <FoulBonus name={match.guest.name || 'Guest'} fouls={match.guest.fouls} bonus={guestBonus} side="guest" />
+          ) : <div className="sb-foot" />}
         </section>
-
-        {match.settings.showFouls ? (
-          <div className="sb-fouls sb-fouls-guest" aria-label={`${match.guest.name || 'Guest'} fouls ${match.guest.fouls}`}>
-            <span className="tag">Fouls</span>
-            <LedNumber chars={foulSlots(match.guest.fouls)} tone="amber" className="sb-foul-digits" />
-          </div>
-        ) : <div className="sb-fouls sb-fouls-guest" />}
-        {match.settings.showTimeouts ? (
-          <div className="sb-timeouts sb-timeouts-guest" aria-label={`${match.guest.name || 'Guest'} timeouts left ${match.guest.timeouts}`}>
-            <span className="tag">T/O</span>
-            <Dots count={match.guest.timeouts} />
-          </div>
-        ) : <div className="sb-timeouts sb-timeouts-guest" />}
       </div>
 
-      <button
-        type="button"
-        className="sb-demo-launcher sb-chrome"
-        onPointerDown={(event) => {
-          if (event.button > 0) return;
-          event.preventDefault();
-          setDemoOpen((open) => !open);
-          setSettingsOpen(false);
-        }}
-      >
-        Demo scores
-      </button>
+      <div className="sb-corner sb-chrome">
+        <button
+          type="button"
+          className="sb-demo-launcher"
+          disabled={match.game.running}
+          onPointerDown={(event) => {
+            if (event.button > 0 || matchRef.current.game.running) return;
+            event.preventDefault();
+            setSettingsOpen(true);
+            setDemoOpen(false);
+          }}
+        >
+          Settings
+        </button>
+        <button
+          type="button"
+          className="sb-demo-launcher"
+          onPointerDown={(event) => {
+            if (event.button > 0) return;
+            event.preventDefault();
+            setDemoOpen((open) => !open);
+            setSettingsOpen(false);
+          }}
+        >
+          Demo scores
+        </button>
+      </div>
 
       {demoOpen ? (
         <div className="sb-demo" data-no-clock>
@@ -733,6 +636,19 @@ export default function Scoreboard() {
           <div className="sb-sheet-head">
             <p className="sb-kicker">Settings</p>
             <button type="button" className="sb-text-btn" onPointerDown={(event) => { event.preventDefault(); setSettingsOpen(false); }}>Done</button>
+          </div>
+          <div className="sb-row">
+            <span>Adjust clock</span>
+            <div className="sb-choice">
+              <button type="button" onClick={() => nudgeClock(-1000)}>−1s</button>
+              <button type="button" onClick={() => nudgeClock(-100)}>−0.1s</button>
+              <button type="button" onClick={() => nudgeClock(100)}>+0.1s</button>
+              <button type="button" onClick={() => nudgeClock(1000)}>+1s</button>
+            </div>
+          </div>
+          <div className="sb-row">
+            <span>Undo last clock action</span>
+            <button type="button" className="sb-text-btn" disabled={!match.history.length} onClick={undoClock}>Undo</button>
           </div>
           <div className="sb-row">
             <span>Board</span>
@@ -834,15 +750,6 @@ export default function Scoreboard() {
           <div className="sb-confirm-actions">
             <button type="button" className="sb-text-btn" onPointerDown={(event) => { event.preventDefault(); setConfirmExit(false); }}>Keep running</button>
             <button type="button" className="key key-amber" onPointerDown={(event) => { event.preventDefault(); leave(inputMono(event.timeStamp, performance.now())); }}>Leave</button>
-          </div>
-        </div>
-      ) : null}
-
-      {fullHint ? (
-        <div className="sb-hint" role="dialog" aria-label="Full screen">
-          <p>This browser cannot put the page into full screen. On iPhone, use Share, then Add to Home Screen, and open Scoreboard from the icon so the mirror has no address bar. If the screen sleeps, set Auto-Lock to Never.</p>
-          <div className="sb-hint-actions">
-            <button type="button" className="sb-text-btn" onPointerDown={(event) => { event.preventDefault(); setFullHint(false); }}>OK</button>
           </div>
         </div>
       ) : null}
