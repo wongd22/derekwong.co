@@ -73,8 +73,11 @@ body.sb-lock {
 
 .sb-center {
   display: grid;
+  width: 100%;
+  max-width: 100%;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1.05fr) auto minmax(0, 0.85fr) auto;
-  justify-items: center;
+  justify-items: stretch;
   align-items: center;
   gap: 0.6vh;
 }
@@ -83,6 +86,8 @@ body.sb-lock {
   appearance: none;
   width: 100%;
   height: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 0;
   margin: 0;
   padding: 0;
@@ -98,6 +103,7 @@ body.sb-lock {
 .sb-clock-frame {
   width: 100%;
   height: 92%;
+  min-width: 0;
   max-width: 100%;
   max-height: 100%;
   display: flex;
@@ -109,19 +115,23 @@ body.sb-lock {
   border-radius: 1.8vh;
   background: #060708;
   overflow: hidden;
+  container-type: size;
 }
 
 .sb-clock-frame .led-row {
-  height: 74%;
+  --d: min(68cqh, 34cqw);
+  width: auto;
+  height: auto;
   max-width: 100%;
   max-height: 100%;
 }
 
 .sb-clock-frame .led {
-  height: 100%;
+  height: var(--d);
   width: auto;
-  max-width: 22%;
+  max-width: none;
   max-height: 100%;
+  aspect-ratio: 140 / 246;
 }
 
 .sb-clock-frame[data-running="1"] {
@@ -429,6 +439,8 @@ body.sb-lock {
   appearance: none;
   width: 100%;
   height: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 0;
   margin: 0;
   padding: 0;
@@ -537,12 +549,17 @@ body.sb-lock {
   justify-content: center;
   gap: 0.8vw;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .sb-keys .key {
   height: min(7.2vh, 52px);
   min-height: 40px;
-  min-width: min(16vw, 96px);
+  min-width: 0;
+  width: min(16vw, 96px);
+  max-width: 96px;
+  flex: 1 1 auto;
   box-sizing: border-box;
 }
 
@@ -729,8 +746,20 @@ body.sb-lock {
 }
 
 .sb-clock-frame .led-colon {
-  width: max(4px, 0.7vh);
-  height: 46%;
+  align-self: center;
+  justify-content: space-between;
+  align-items: center;
+  width: calc(var(--d) * 0.14);
+  height: calc(var(--d) * 0.55);
+  margin: 0 calc(var(--d) * 0.05);
+}
+
+.sb-clock-frame .led-colon i {
+  width: calc(var(--d) * 0.12);
+  height: calc(var(--d) * 0.12);
+  flex: 0 0 auto;
+  border-radius: 2px;
+  box-shadow: 0 0 4px var(--led-glow);
 }
 
 .led-dot {
