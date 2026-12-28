@@ -1,5 +1,8 @@
+import { isProxyableOverlayUrl, overlayFrameSrc } from '../../shared/studio/overlay.js';
+
 export const OVERLAY_CHANNEL = 'derekwong-studio-overlay';
 export const BUILTIN_OVERLAY_PATH = '/studio/overlay';
+export { overlayFrameSrc };
 
 export function resolveOverlayUrl(input, baseHref = typeof location === 'undefined' ? 'https://derekwong.co/' : location.href) {
   const raw = String(input || '').trim();
@@ -21,11 +24,14 @@ export function classifyOverlayUrl(input, baseHref = typeof location === 'undefi
   }
   const base = new URL(baseHref);
   const sameOrigin = url.origin === base.origin;
+  const proxy = !sameOrigin && isProxyableOverlayUrl(url.href);
   return {
     ok: true,
     href: url.href,
     origin: url.origin,
     sameOrigin,
+    proxy,
+    readable: sameOrigin || proxy,
     builtin: sameOrigin && url.pathname === BUILTIN_OVERLAY_PATH,
   };
 }

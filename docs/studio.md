@@ -41,9 +41,11 @@ Derek asked for a web page as the overlay source. The desk takes an overlay URL,
 
 Browsers will not let a page read pixels from a cross-origin iframe, and `canvas.drawImage` cannot take an iframe. A preview iframe sitting on top of the canvas would not be in the recording. The studio therefore uses two compositing paths, and only those paths feed the canvas that `captureStream` records and sends.
 
-**Same-origin pages** (`https://derekwong.co/...`, preview hosts of this site, and localhost) can be read after they load. The desk rasterizes the iframe document with `html2canvas` about every 120 ms, keeps the last bitmap, and draws that bitmap onto the program canvas every frame. Transparent backgrounds stay transparent, so the camera shows through. This path needs no extra permission. It reconstructs the DOM rather than taking a GPU screenshot, so unusual CSS, video inside the overlay page, or canvas inside the overlay page can differ from the live iframe.
+**Same-origin pages** (`https://derekwong.co/...`, preview hosts of this site, and localhost) can be read after they load. The desk rasterizes the iframe document with `html2canvas` about every 280 ms, keeps the last bitmap, and draws that bitmap onto the program canvas every frame. Transparent backgrounds stay transparent, so the camera shows through. This path needs no extra permission. It reconstructs the DOM rather than taking a GPU screenshot, so unusual CSS, video inside the overlay page, or canvas inside the overlay page can differ from the live iframe.
 
-**Cross-origin pages** cannot use that path. On desktop Chrome or Edge the operator presses **Capture overlay pixels**. The browser asks to share this tab. The studio then uses Element Capture (`restrictTo`) or Region Capture (`cropTo`) so the captured track is only the overlay stage. Those frames are drawn onto the program canvas. This is real pixel capture, so a cross-origin scoreboard can appear in the recording and the WHIP stream. It needs a user permission, a visible overlay stage, and a browser that supports tab crop. Safari, iPadOS, and Chrome for Android do not offer this crop. On those devices a cross-origin page can load in the stage for the operator to see, but it is not baked into the file until a supporting desktop browser captures it.
+**ScoreLab overlay pages** such as `https://www.scorelab.tech/embed/components/live-match?...` are cross-origin, so the browser will not let the studio read that iframe. The desk loads them through a same-origin proxy instead: `/api/studio/overlay-frame` fetches the ScoreLab HTML, and `/api/studio/sl/...` forwards the embed's `/_next`, `/api`, and worker requests to `www.scorelab.tech`. The iframe document is then same-origin, so the same `html2canvas` path paints the live ScoreLab bar onto the program canvas. This works on a phone. It does not need tab capture. The ScoreLab embed background is transparent, so the camera stays visible behind the bar. The proxy allowlists only `scorelab.tech` and `www.scorelab.tech`. It is not an open proxy.
+
+**Other cross-origin pages** cannot use that path. On desktop Chrome or Edge the operator presses **Capture overlay pixels**. The browser asks to share this tab. The studio then uses Element Capture (`restrictTo`) or Region Capture (`cropTo`) so the captured track is only the overlay stage. Those frames are drawn onto the program canvas. This is real pixel capture, so a cross-origin scoreboard can appear in the recording and the WHIP stream. It needs a user permission, a visible overlay stage, and a browser that supports tab crop. Safari, iPadOS, and Chrome for Android do not offer this crop. On those devices a non-ScoreLab cross-origin page can load in the stage for the operator to see, but it is not baked into the file until a supporting desktop browser captures it.
 
 Tab capture has no alpha channel. A transparent overlay becomes black. **Key out this color** removes a chosen background, default magenta, after capture. Overlay pages meant for pixel capture should paint unused areas that key color. Opaque pages can be placed as a full frame, top bar, bottom bar, or corner instead.
 
@@ -70,6 +72,7 @@ There is no studio database, no login, and no cloud bucket. Phase 1 keeps the ma
 | Camera and mic | Browser media tracks for this tab |
 | Overlay names, scores, clock | React state and the compositor ref, this tab only |
 | Overlay page | Whatever that page itself stores. The studio does not save it |
+| ScoreLab overlay HTML and assets | Fetched by `/api/studio/overlay-frame` and `/api/studio/sl` for the current request. Nothing is stored |
 | Recording | A file download on the operator device |
 | WHIP token | Memory in the live panel |
 | Wake Lock | Browser, while recording or live |
@@ -94,7 +97,7 @@ A dropped or empty WHIP panel leaves Record working.
 1. Open `/studio` on the Vercel preview or on localhost.
 2. Press **Start camera** and allow camera and microphone.
 3. Confirm the preview is the 1920×1080 canvas, with the native board on top.
-4. Leave **Use built-in overlay** loaded, or paste another same-origin path such as `/place`. The page overlay should appear on the program canvas.
+4. Leave **Use built-in overlay** loaded, paste another same-origin path such as `/place`, or paste a ScoreLab embed URL such as `https://www.scorelab.tech/embed/components/live-match?matchId=6af97e5ec5ddfe0dfc2cad0a&style=simple`. The page overlay should appear on the program canvas.
 5. Record a few seconds, stop, and play `match_*.webm` or `match_*.mp4`. The overlay should be in the file.
 6. Open the WHIP panel and confirm Idle / Connecting / Live / Error. A real YouTube test needs a relay Derek runs himself.
 

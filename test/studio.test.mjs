@@ -14,7 +14,9 @@ import {
   pickRecorderMimeType,
   recordingFilename,
 } from '../src/lib/recorderFormat.js';
-import { classifyOverlayUrl } from '../src/lib/overlayPage.js';
+import { classifyOverlayUrl, overlayFrameSrc } from '../src/lib/overlayPage.js';
+import { rewriteScorelabHtml } from '../server/studio/overlayProxy.js';
+import { isProxyableOverlayUrl } from '../shared/studio/overlay.js';
 import { createWhipClient } from '../src/lib/whipClient.js';
 
 test('cover fills the 1080p canvas without letterboxing a 4:3 camera', () => {
@@ -67,6 +69,23 @@ test('overlay URLs distinguish same-origin pages from other sites', () => {
   const other = classifyOverlayUrl('https://example.com/board', 'https://derekwong.co/studio');
   assert.equal(other.ok, true);
   assert.equal(other.sameOrigin, false);
+  assert.equal(other.proxy, false);
+  assert.equal(other.readable, false);
+
+  const scorelab = classifyOverlayUrl(
+    'https://www.scorelab.tech/embed/components/live-match?matchId=6af97e5ec5ddfe0dfc2cad0a&style=simple',
+    'https://derekwong.co/studio'
+  );
+  assert.equal(scorelab.ok, true);
+  assert.equal(scorelab.sameOrigin, false);
+  assert.equal(scorelab.proxy, true);
+  assert.equal(scorelab.readable, true);
+  assert.match(overlayFrameSrc(scorelab), /^\/api\/studio\/overlay-frame\?url=/);
+  assert.equal(isProxyableOverlayUrl('https://evil.example/embed'), false);
+
+  const rewritten = rewriteScorelabHtml('<html><head><script src="/_next/static/chunk.js"></script></head></html>');
+  assert.match(rewritten, /data-studio-overlay-proxy/);
+  assert.match(rewritten, /src="\/api\/studio\/sl\/_next\/static\/chunk.js"/);
 
   const bad = classifyOverlayUrl('javascript:alert(1)', 'https://derekwong.co/studio');
   assert.equal(bad.ok, false);

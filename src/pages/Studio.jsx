@@ -14,6 +14,7 @@ import {
   OVERLAY_CHANNEL,
   canReadIframeDocument,
   classifyOverlayUrl,
+  overlayFrameSrc,
   overlayCaptureSupport,
   rasterizeSameOriginIframe,
   startOverlayPixelCapture,
@@ -112,7 +113,7 @@ export default function Studio() {
       // BroadcastChannel is optional.
     }
     const frame = iframeRef.current?.contentWindow;
-    if (frame && pageInfo.sameOrigin) {
+    if (frame && pageInfo.readable) {
       frame.postMessage({ type: 'studio-overlay', board: payload }, window.location.origin);
     }
   }
@@ -255,7 +256,7 @@ export default function Studio() {
           setPageError(error.message || 'Could not rasterize the overlay page.');
         }
       }
-      if (!cancelled) timer = window.setTimeout(rasterLoop, 120);
+      if (!cancelled) timer = window.setTimeout(rasterLoop, 280);
     }
 
     timer = window.setTimeout(rasterLoop, 250);
@@ -346,7 +347,7 @@ export default function Studio() {
     setPageInfo(next);
     setPageError(next.ok ? '' : next.reason);
     setPageMode(next.ok ? 'loading' : 'idle');
-    if (next.ok && !next.sameOrigin) {
+    if (next.ok && !next.readable) {
       setPageMode('needs-capture');
       setKeyEnabled(true);
     }
@@ -363,7 +364,7 @@ export default function Studio() {
       setPageMode('pixels');
       stream.getVideoTracks()[0].addEventListener('ended', () => {
         if (pageOverlayRef.current.source === video) pageOverlayRef.current.source = null;
-        setPageMode(pageInfo.sameOrigin ? 'raster' : 'needs-capture');
+        setPageMode(pageInfo.readable ? 'raster' : 'needs-capture');
       });
     } catch (error) {
       setPageError(error.message || 'Overlay pixel capture was refused.');
@@ -375,7 +376,7 @@ export default function Studio() {
     stopMediaStream(video?.srcObject);
     if (video) video.srcObject = null;
     pageOverlayRef.current.source = rasterCanvasRef.current;
-    setPageMode(pageInfo.sameOrigin ? 'raster' : 'needs-capture');
+    setPageMode(pageInfo.readable ? 'raster' : 'needs-capture');
   }
 
   async function onSecondaryFile(event) {
@@ -397,7 +398,7 @@ export default function Studio() {
     image.src = URL.createObjectURL(file);
   }
 
-  const iframeSrc = pageInfo.ok ? pageInfo.href : '';
+  const iframeSrc = overlayFrameSrc(pageInfo);
 
   return (
     <div className="studio-shell">
@@ -481,7 +482,7 @@ export default function Studio() {
                       setPageError('');
                     } else {
                       setPageMode('needs-capture');
-                      setPageError('Cross-origin page loaded in the stage. Capture overlay pixels to put it on the program canvas.');
+                      setPageError('This page is cross-origin and is not a ScoreLab overlay, so it cannot be painted onto the program canvas on this device.');
                     }
                   }}
                 />
@@ -517,13 +518,13 @@ export default function Studio() {
               ) : null}
             </div>
             <p className="studio-note">
-              Same-origin pages on this site are painted into the canvas automatically.
-              Cross-origin pages cannot be read by the browser, so Chrome or Edge must capture this stage.
-              Pixel capture drops transparency, so key out the page background if the camera should show through.
+              Same-origin pages, and ScoreLab overlay pages, are painted into the canvas automatically.
+              Other cross-origin pages still need desktop Chrome or Edge tab capture.
+              ScoreLab's embed background is transparent, so the camera stays visible behind the bar.
             </p>
             <p className="studio-note">
               Overlay mode: {pageMode}
-              {pageInfo.ok ? ` · ${pageInfo.sameOrigin ? 'same origin' : pageInfo.origin}` : ''}
+              {pageInfo.ok ? ` · ${pageInfo.sameOrigin ? 'same origin' : pageInfo.proxy ? 'ScoreLab proxy' : pageInfo.origin}` : ''}
               {captureSupport.pixelCapture ? '' : ' · pixel capture needs desktop Chrome or Edge'}
             </p>
             {pageError ? <p className="studio-error">{pageError}</p> : null}
