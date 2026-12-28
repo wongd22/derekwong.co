@@ -14,7 +14,7 @@ import {
   pickRecorderMimeType,
   recordingFilename,
 } from '../src/lib/recorderFormat.js';
-import { classifyOverlayUrl, overlayFrameSrc } from '../src/lib/overlayPage.js';
+import { classifyOverlayUrl, inspectOverlayRaster, overlayFrameSrc } from '../src/lib/overlayPage.js';
 import { rewriteScorelabHtml } from '../server/studio/overlayProxy.js';
 import { isProxyableOverlayUrl } from '../shared/studio/overlay.js';
 import { createWhipClient } from '../src/lib/whipClient.js';
@@ -63,6 +63,40 @@ test('recorder prefers mp4, then vp9, and names the file with the start timestam
   assert.equal(extensionForMime('video/mp4'), 'mp4');
   assert.equal(recordingFilename(1766926440000, 'video/webm;codecs=vp9,opus'), 'match_1766926440000.webm');
   assert.equal(recordingFilename(1766926440000, 'video/mp4'), 'match_1766926440000.mp4');
+});
+
+function paintRaster(width, height, paint) {
+  const pixels = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const i = (y * width + x) * 4;
+      const [r, g, b, a] = paint(x, y);
+      pixels[i] = r;
+      pixels[i + 1] = g;
+      pixels[i + 2] = b;
+      pixels[i + 3] = a;
+    }
+  }
+  return pixels;
+}
+
+test('overlay raster rejects the ScoreLab loading screen and an unstyled text paint', () => {
+  const width = 192;
+  const height = 108;
+  const loading = inspectOverlayRaster(paintRaster(width, height, () => [255, 255, 255, 255]), width, height, 4);
+  assert.equal(loading.loadingScreen, true);
+  assert.equal(loading.usable, false);
+
+  const unstyled = inspectOverlayRaster(paintRaster(width, height, (x, y) => (
+    x < 70 && y > 20 && y < 50 ? [0, 0, 0, 255] : [0, 0, 0, 0]
+  )), width, height, 4);
+  assert.equal(unstyled.unstyled, true);
+  assert.equal(unstyled.usable, false);
+
+  const bar = inspectOverlayRaster(paintRaster(width, height, (x, y) => (
+    y > 86 && x > 30 && x < 160 ? [245, 245, 245, 255] : [0, 0, 0, 0]
+  )), width, height, 4);
+  assert.equal(bar.usable, true);
 });
 
 test('overlay URLs distinguish same-origin pages from other sites', () => {

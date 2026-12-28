@@ -19,11 +19,12 @@ import {
 import {
   canReadIframeDocument,
   classifyOverlayUrl,
+  overlayDocumentReady,
   overlayFrameSrc,
+  overlayRasterLooksUsable,
   rasterizeSameOriginIframe,
   stopMediaStream,
 } from '../lib/overlayPage.js';
-import { createWhipClient } from '../lib/whipClient.js';
 import '../styles/studio.css';
 
 const SCORELAB_OVERLAY_URL = 'https://www.scorelab.tech/embed/components/live-match?matchId=6af97e5ec5ddfe0dfc2cad0a&style=simple';
@@ -39,7 +40,6 @@ export default function Studio() {
   const pageOverlayRef = useRef({ source: null, enabled: true, zoom: OVERLAY_ZOOM_DEFAULT });
   const compositorRef = useRef(null);
   const mixerRef = useRef(null);
-  const whipRef = useRef(null);
   const rasterCanvasRef = useRef(null);
   const programStreamRef = useRef(null);
 
@@ -51,14 +51,9 @@ export default function Studio() {
   const [pageInfo, setPageInfo] = useState(() => classifyOverlayUrl(SCORELAB_OVERLAY_URL));
   const [pageMode, setPageMode] = useState('idle');
   const [pageError, setPageError] = useState('');
-  const [whipOpen, setWhipOpen] = useState(false);
-  const [whipEndpoint, setWhipEndpoint] = useState('');
-  const [whipToken, setWhipToken] = useState('');
-  const [whip, setWhip] = useState({ state: 'idle', label: 'Idle', error: '' });
   const [studioError, setStudioError] = useState('');
 
-  const live = whip.state === 'live' || whip.state === 'connecting';
-  useWakeLock(recorder.recording || live);
+  useWakeLock(recorder.recording);
 
   useEffect(() => {
     overlayRef.current = { fitMode };
@@ -71,15 +66,6 @@ export default function Studio() {
     meta.content = 'noindex, nofollow';
     document.head.appendChild(meta);
     return () => meta.remove();
-  }, []);
-
-  useEffect(() => {
-    whipRef.current = createWhipClient();
-    const unsubscribe = whipRef.current.subscribe(setWhip);
-    return () => {
-      unsubscribe();
-      whipRef.current?.disconnect();
-    };
   }, []);
 
   useEffect(() => {
@@ -142,13 +128,13 @@ export default function Studio() {
 
   useEffect(() => {
     function onLeave(event) {
-      if (!recorder.recording && whip.state !== 'live' && whip.state !== 'connecting') return;
+      if (!recorder.recording) return;
       event.preventDefault();
       event.returnValue = '';
     }
     window.addEventListener('beforeunload', onLeave);
     return () => window.removeEventListener('beforeunload', onLeave);
-  }, [recorder.recording, whip.state]);
+  }, [recorder.recording]);
 
   useEffect(() => () => {
     mixerRef.current?.close();
@@ -173,9 +159,17 @@ export default function Studio() {
         pageOverlayRef.current.source = null;
         return;
       }
+      if (!overlayDocumentReady(iframe.contentDocument)) {
+        if (!cancelled) timer = window.setTimeout(rasterLoop, 280);
+        return;
+      }
       try {
         const canvas = await rasterizeSameOriginIframe(iframe);
         if (cancelled) return;
+        if (!overlayRasterLooksUsable(canvas)) {
+          timer = window.setTimeout(rasterLoop, 280);
+          return;
+        }
         rasterCanvasRef.current = canvas;
         pageOverlayRef.current.source = canvas;
         setPageMode('raster');
@@ -249,27 +243,6 @@ export default function Studio() {
     recorder.start(programStream());
   }
 
-  async function toggleLive() {
-    setStudioError('');
-    if (whip.state === 'live' || whip.state === 'connecting') {
-      await whipRef.current.disconnect();
-      return;
-    }
-    if (!media.stream) {
-      setStudioError('Start the camera before going live.');
-      return;
-    }
-    try {
-      await whipRef.current.connect({
-        endpoint: whipEndpoint.trim(),
-        token: whipToken.trim(),
-        stream: programStream(),
-      });
-    } catch (error) {
-      setStudioError(error.message || 'WHIP connection failed. Local recording still works.');
-    }
-  }
-
   function loadOverlayPage(event) {
     event.preventDefault();
     const next = classifyOverlayUrl(pageUrl);
@@ -303,10 +276,7 @@ export default function Studio() {
         <Link to="/">Back</Link>
         <h1>Live studio</h1>
         <div className="studio-status">
-          <span className={`studio-pill ${recorder.recording ? 'is-rec' : ''}`}>
-            {recorder.recording ? 'Recording' : 'Standby'}
-          </span>
-          <span className={`studio-pill ${whip.state === 'live' ? 'is-live' : ''}`}>{whip.label}</span>
+          {recorder.recording ? <span className="studio-pill is-rec">Recording</span> : null}
         </div>
       </header>
 
@@ -400,9 +370,6 @@ export default function Studio() {
               <button type="button" className={recorder.recording ? 'danger' : ''} onClick={toggleRecord}>
                 {recorder.recording ? 'Stop recording' : 'Record'}
               </button>
-              <button type="button" onClick={() => setWhipOpen((open) => !open)}>
-                {whipOpen ? 'Hide live panel' : 'YouTube Live'}
-              </button>
             </div>
             {media.error ? <p className="studio-error">{media.error}</p> : null}
             {recorder.error ? <p className="studio-error">{recorder.error}</p> : null}
@@ -473,46 +440,6 @@ export default function Studio() {
               <input type="file" accept="audio/*" onChange={onSecondaryFile} />
             </label>
           </section>
-
-          {whipOpen ? (
-            <section className="studio-panel">
-              <h2>WHIP live output</h2>
-              <label className="studio-field">
-                WHIP endpoint
-                <input
-                  value={whipEndpoint}
-                  onChange={(event) => setWhipEndpoint(event.target.value)}
-                  placeholder="https://relay.example/live/whip"
-                />
-              </label>
-              <label className="studio-field">
-                Bearer token (optional)
-                <input
-                  type="password"
-                  value={whipToken}
-                  onChange={(event) => setWhipToken(event.target.value)}
-                  autoComplete="off"
-                />
-              </label>
-              <div className="studio-actions">
-                <button type="button" className={whip.state === 'live' ? 'danger' : 'primary'} onClick={toggleLive}>
-                  {whip.state === 'live' || whip.state === 'connecting' ? 'Disconnect' : 'Go live'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => whipRef.current?.reconnect({
-                    endpoint: whipEndpoint.trim(),
-                    token: whipToken.trim(),
-                    stream: programStream(),
-                  })}
-                >
-                  Reconnect
-                </button>
-              </div>
-              <p className="studio-note">State: {whip.label}. Local recording keeps running if this drops.</p>
-              {whip.error ? <p className="studio-error">{whip.error}</p> : null}
-            </section>
-          ) : null}
         </aside>
       </div>
     </div>

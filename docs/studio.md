@@ -1,6 +1,6 @@
 # Live studio
 
-Court-side recording and streaming desk at `/studio` on derekwong.co. It captures a camera and microphone, composites a ScoreLab or same-origin overlay onto a 1920×1080 canvas, records that program to a local file, and can push the same program to a WHIP relay.
+Court-side recording desk at `/studio` on derekwong.co. It captures a camera and microphone, composites a ScoreLab or same-origin overlay onto a 1920×1080 canvas, and records that program to a local file.
 
 It is a Phase 1 prototype for replacing the core PRISM Live Studio loop used around ScoreLab games. It is not a multi-guest switcher, not a highlight editor, and not a ScoreLab admin tool. The public TV scoreboard demo on another branch is a separate page and is not this studio.
 
@@ -28,7 +28,6 @@ Module boundaries follow the Phase 1 PRD, adapted to this repo:
 | `src/hooks/useMediaDevices.js` | `getUserMedia`, device lists, 720p / 1080p / 4K, 30 / 60 fps |
 | `src/hooks/useRecorder.js` | `MediaRecorder`, 4 s timeslices, `match_${startUnixMs}` download |
 | `src/lib/canvasCompositor.js` | 1080p draw loop |
-| `src/lib/whipClient.js` | `RTCPeerConnection` and WHIP POST / DELETE |
 | `src/lib/overlayPage.js` | Same-origin and proxied overlay rasterize |
 | `src/lib/audioMixer.js` | Web Audio mix, mute, level |
 | `src/pages/Studio.jsx` | Operator UI |
@@ -37,7 +36,9 @@ Module boundaries follow the Phase 1 PRD, adapted to this repo:
 
 The desk takes an overlay URL, loads it in a hidden 1920×1080 iframe, and composites that page into the program canvas. The default URL is the ScoreLab live-match embed. **Load page** opens the URL. **Hide page overlay** removes it from the program without unloading the camera. There is no separate overlay preview. The program canvas is the picture that matters.
 
-**Overlay zoom** enlarges that painted page on the program canvas, including the recording and any WHIP output. The slider, minus, and plus buttons run from 100% to 200% in 5% steps. The default is 100%, which is the previous size. Zoom is anchored to the bottom center of the frame, so the ScoreLab bar grows upward and stays on screen instead of sliding off the bottom.
+**Overlay zoom** enlarges that painted page on the program canvas, including the recording. The slider, minus, and plus buttons run from 100% to 200% in 5% steps. The default is 100%, which is the previous size. Zoom is anchored to the bottom center of the frame, so the ScoreLab bar grows upward and stays on screen instead of sliding off the bottom.
+
+The desk waits until the overlay page is styled and the ScoreLab loading screen is gone before painting it. A white loading frame, or an unstyled text paint, is not drawn onto the program. The last good bar stays on the canvas, including while a recording is running.
 
 Browsers will not let a page read pixels from a cross-origin iframe, and `canvas.drawImage` cannot take an iframe. A preview iframe sitting on top of the canvas would not be in the recording. The studio therefore paints only what it can read into the canvas that `captureStream` records and sends.
 
@@ -49,17 +50,15 @@ ScoreLab's HTML includes a hidden Google Tag Manager `<noscript>` fallback. A no
 
 Other cross-origin pages cannot be painted onto the program canvas. Many sites also send `X-Frame-Options` or `frame-ancestors` and refuse to load in the iframe.
 
-### Audio, recording, and live output
+### Audio and recording
 
 Microphone audio, and an optional secondary audio file, run through Web Audio. Mute sets the mix gain to zero and leaves the recording clock running. A meter shows the live level.
 
 Recording takes `canvas.captureStream(fps)` plus the mixed audio. `MediaRecorder` prefers MP4 when the browser supports it, then `video/webm;codecs=vp9,opus`, then VP8. The active type is shown on the desk. Chunks flush every 4 seconds. `streamStartTimestamp = Date.now()` is taken when `MediaRecorder.start()` is called, and the download name is `match_${startUnixMs}.mp4` or `.webm`. Overlay pixels are already on the canvas, so they are in the file.
 
-The **YouTube Live** button opens a WHIP panel. It does not talk to YouTube directly. The panel takes a WHIP endpoint URL and an optional Bearer token. The token stays in the page. It is not written to disk or committed. **Go live** creates a send-only peer connection, waits for ICE, POSTs the SDP offer as `application/sdp`, and applies the answer. States are Idle, Connecting, Live, and Error. Disconnect sends DELETE to the session URL from the `Location` header. A WHIP failure does not stop local recording.
+The desk records locally. It does not send the program to YouTube Live.
 
-YouTube Live itself is not wired. The studio can send the program to a WHIP relay such as MediaMTX. That relay, HTTPS in front of it, CORS for this origin, and a YouTube stream key stored on the relay are still missing. This repo does not deploy MediaMTX or start a YouTube broadcast.
-
-While recording or live, the page asks for a screen Wake Lock and re-requests it when the tab is visible again. Closing or refreshing the tab during a recording or live session triggers the browser leave confirmation.
+While recording, the page asks for a screen Wake Lock and re-requests it when the tab is visible again. Closing or refreshing the tab during a recording triggers the browser leave confirmation. The header shows **Recording** only while a recording is active.
 
 ## Data layer
 
@@ -71,23 +70,9 @@ There is no studio database, no login, and no cloud bucket. Phase 1 keeps the ma
 | Overlay page | Whatever that page itself stores. The studio does not save it |
 | ScoreLab overlay HTML and assets | Fetched by `/api/studio/overlay-frame` and `/api/studio/overlay-asset` for the current request. Nothing is stored |
 | Recording | A file download on the operator device |
-| WHIP token | Memory in the live panel |
-| Wake Lock | Browser, while recording or live |
+| Wake Lock | Browser, while recording |
 
 Nothing is written to Firebase, Notion, or Vercel Blob. A refresh clears the desk, except for the downloaded recording.
-
-## Point WHIP at MediaMTX
-
-This repo does not deploy MediaMTX, Caddy, or YouTube. An operator who already has a relay can:
-
-1. Run MediaMTX with WHIP enabled and a path such as `live`.
-2. Put HTTPS in front of the WHIP port. The studio page is HTTPS, so a plain `http://` WHIP URL is mixed content and the browser will block it.
-3. Allow the studio origin in MediaMTX CORS (`webrtcAllowOrigin` or the current equivalent).
-4. In `/studio`, open **YouTube Live**, paste the WHIP URL, for example `https://relay.example:8889/live/whip`, and the Bearer token if the relay requires one.
-5. If YouTube is the destination, configure MediaMTX to restream that path to YouTube RTMP with a stream key stored on the relay, not in this site.
-6. Keep a rolling recording on MediaMTX if the live path matters. The browser file is still the local copy.
-
-A dropped or empty WHIP panel leaves Record working.
 
 ## Try it
 
@@ -96,7 +81,6 @@ A dropped or empty WHIP panel leaves Record working.
 3. Confirm the preview is the 1920×1080 canvas.
 4. Leave the ScoreLab URL loaded, or paste another same-origin path such as `/place` or `/studio/overlay`. The page overlay should appear on the program canvas. The top-left corner should stay clear. The overlay controls are above the preview, and there is no overlay preview stage.
 5. Raise **Overlay zoom** above 100%. The ScoreLab bar and its words should get larger on the program canvas and stay anchored to the bottom.
-6. Record a few seconds, stop, and play `match_*.webm` or `match_*.mp4`. The ScoreLab bar should be in the file at the chosen zoom, with no Tag Manager text in the corner.
-7. Open the WHIP panel and confirm Idle / Connecting / Live / Error. A real YouTube test needs a relay Derek runs himself.
+6. Record a few seconds, stop, and play `match_*.webm` or `match_*.mp4`. The ScoreLab bar should be in the file at the chosen zoom, with no Tag Manager text in the corner. The recording should not keep a white ScoreLab loading screen or unstyled team names down the left side.
 
-`npm test` covers canvas fit, overlay zoom, clock math, recorder filenames, overlay URL origin checks, ScoreLab HTML rewriting, and a mocked WHIP handshake.
+`npm test` covers canvas fit, overlay zoom, overlay raster checks, clock math, recorder filenames, overlay URL origin checks, ScoreLab HTML rewriting, and a mocked WHIP handshake.
