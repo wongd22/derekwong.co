@@ -8,6 +8,28 @@ function spendingDevApi() {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const path = req.url?.split('?')[0] || '';
+        if (
+          path === '/api/studio/overlay-frame'
+          || path === '/api/studio/overlay-asset'
+          || path.startsWith('/api/studio/sl')
+          || path.startsWith('/_next/')
+          || path.startsWith('/workers/')
+          || path.startsWith('/f29e3d9c01e3876f/')
+        ) {
+          try {
+            const mod = await server.ssrLoadModule('/server/studio/overlayProxy.js');
+            const handled = await mod.routeStudioOverlayProxy(req, res);
+            if (!handled) next();
+          } catch (error) {
+            console.error(error);
+            if (!res.headersSent) {
+              res.statusCode = 502;
+              res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+              res.end('Studio overlay proxy failed.');
+            }
+          }
+          return;
+        }
         if (path.startsWith('/api/shopping')) {
           try {
             const mod = await server.ssrLoadModule('/server/shopping/preview.js');
