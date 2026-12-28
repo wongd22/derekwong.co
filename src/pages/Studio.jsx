@@ -10,6 +10,13 @@ import useRecorder from '../hooks/useRecorder.js';
 import { createAudioMixer } from '../lib/audioMixer.js';
 import { createCompositor } from '../lib/canvasCompositor.js';
 import {
+  OVERLAY_ZOOM_DEFAULT,
+  OVERLAY_ZOOM_MAX,
+  OVERLAY_ZOOM_MIN,
+  OVERLAY_ZOOM_STEP,
+  clampOverlayZoom,
+} from '../lib/studioFit.js';
+import {
   canReadIframeDocument,
   classifyOverlayUrl,
   overlayFrameSrc,
@@ -27,10 +34,9 @@ export default function Studio() {
   const canvasRef = useRef(null);
   const videoRef = useRef(null);
   const iframeRef = useRef(null);
-  const stageRef = useRef(null);
   const meterRef = useRef(null);
   const overlayRef = useRef({ fitMode: 'cover' });
-  const pageOverlayRef = useRef({ source: null, enabled: true });
+  const pageOverlayRef = useRef({ source: null, enabled: true, zoom: OVERLAY_ZOOM_DEFAULT });
   const compositorRef = useRef(null);
   const mixerRef = useRef(null);
   const whipRef = useRef(null);
@@ -40,6 +46,7 @@ export default function Studio() {
   const [fitMode, setFitMode] = useState('cover');
   const [muted, setMuted] = useState(false);
   const [pageEnabled, setPageEnabled] = useState(true);
+  const [pageZoom, setPageZoom] = useState(OVERLAY_ZOOM_DEFAULT);
   const [pageUrl, setPageUrl] = useState(SCORELAB_OVERLAY_URL);
   const [pageInfo, setPageInfo] = useState(() => classifyOverlayUrl(SCORELAB_OVERLAY_URL));
   const [pageMode, setPageMode] = useState('idle');
@@ -50,28 +57,12 @@ export default function Studio() {
   const [whip, setWhip] = useState({ state: 'idle', label: 'Idle', error: '' });
   const [studioError, setStudioError] = useState('');
 
-  function scaleOverlayStage() {
-    const stage = stageRef.current;
-    const iframe = iframeRef.current;
-    if (!stage || !iframe) return;
-    iframe.style.transform = `scale(${stage.clientWidth / 1920})`;
-  }
-
   const live = whip.state === 'live' || whip.state === 'connecting';
   useWakeLock(recorder.recording || live);
 
   useEffect(() => {
     overlayRef.current = { fitMode };
   }, [fitMode]);
-
-  useEffect(() => {
-    const stage = stageRef.current;
-    if (!stage || typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(() => scaleOverlayStage());
-    observer.observe(stage);
-    scaleOverlayStage();
-    return () => observer.disconnect();
-  }, [pageInfo.href]);
 
   useEffect(() => {
     document.title = 'Live studio';
@@ -109,8 +100,9 @@ export default function Studio() {
     pageOverlayRef.current = {
       ...pageOverlayRef.current,
       enabled: pageEnabled,
+      zoom: pageZoom,
     };
-  }, [pageEnabled]);
+  }, [pageEnabled, pageZoom]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -299,6 +291,11 @@ export default function Studio() {
   }
 
   const iframeSrc = overlayFrameSrc(pageInfo);
+  const zoomPercent = Math.round(pageZoom * 100);
+
+  function changeZoom(next) {
+    setPageZoom(clampOverlayZoom(next));
+  }
 
   return (
     <div className="studio-shell">
@@ -312,6 +309,78 @@ export default function Studio() {
           <span className={`studio-pill ${whip.state === 'live' ? 'is-live' : ''}`}>{whip.label}</span>
         </div>
       </header>
+
+      <section className="studio-overlay-bar studio-panel">
+        <h2>Web page overlay</h2>
+        <form onSubmit={loadOverlayPage}>
+          <label className="studio-field">
+            Overlay page URL
+            <input
+              value={pageUrl}
+              onChange={(event) => setPageUrl(event.target.value)}
+              placeholder="https://www.scorelab.tech/embed/…"
+            />
+          </label>
+          <div className="studio-actions">
+            <button type="submit">Load page</button>
+            <button type="button" onClick={() => setPageEnabled((value) => !value)}>
+              {pageEnabled ? 'Hide page overlay' : 'Show page overlay'}
+            </button>
+          </div>
+        </form>
+        <div className="studio-zoom">
+          <label className="studio-zoom-label" htmlFor="studio-overlay-zoom">Overlay zoom</label>
+          <div className="studio-zoom-row">
+            <button
+              type="button"
+              onClick={() => changeZoom(pageZoom - OVERLAY_ZOOM_STEP)}
+              disabled={pageZoom <= OVERLAY_ZOOM_MIN}
+              aria-label="Zoom overlay out"
+            >
+              −
+            </button>
+            <input
+              id="studio-overlay-zoom"
+              type="range"
+              min={OVERLAY_ZOOM_MIN}
+              max={OVERLAY_ZOOM_MAX}
+              step={OVERLAY_ZOOM_STEP}
+              value={pageZoom}
+              onChange={(event) => changeZoom(event.target.value)}
+            />
+            <button
+              type="button"
+              onClick={() => changeZoom(pageZoom + OVERLAY_ZOOM_STEP)}
+              disabled={pageZoom >= OVERLAY_ZOOM_MAX}
+              aria-label="Zoom overlay in"
+            >
+              +
+            </button>
+            <span className="studio-zoom-value">{zoomPercent}%</span>
+          </div>
+        </div>
+        {pageError ? <p className="studio-error">{pageError}</p> : null}
+        {iframeSrc ? (
+          <iframe
+            key={iframeSrc}
+            ref={iframeRef}
+            className="studio-overlay-source"
+            title="Overlay page"
+            src={iframeSrc}
+            tabIndex={-1}
+            aria-hidden="true"
+            onLoad={() => {
+              if (canReadIframeDocument(iframeRef.current)) {
+                setPageMode('raster');
+                setPageError('');
+              } else {
+                setPageMode('blocked');
+                setPageError('This page cannot be painted onto the program canvas. Use a ScoreLab embed URL or a page on this site.');
+              }
+            }}
+          />
+        ) : null}
+      </section>
 
       <div className="studio-layout">
         <section>
@@ -341,47 +410,6 @@ export default function Studio() {
             {recorder.lastFile ? (
               <p className="studio-note">Saved {recorder.lastFile.filename}</p>
             ) : null}
-          </div>
-
-          <div className="studio-stage-card studio-panel" style={{ marginTop: 12 }}>
-            <h2>Web page overlay</h2>
-            <form onSubmit={loadOverlayPage}>
-              <label className="studio-field">
-                Overlay page URL
-                <input
-                  value={pageUrl}
-                  onChange={(event) => setPageUrl(event.target.value)}
-                  placeholder="https://www.scorelab.tech/embed/…"
-                />
-              </label>
-              <div className="studio-actions">
-                <button type="submit">Load page</button>
-                <button type="button" onClick={() => setPageEnabled((value) => !value)}>
-                  {pageEnabled ? 'Hide page overlay' : 'Show page overlay'}
-                </button>
-              </div>
-            </form>
-            <div className="studio-stage" ref={stageRef}>
-              {iframeSrc ? (
-                <iframe
-                  key={iframeSrc}
-                  ref={iframeRef}
-                  title="Overlay page"
-                  src={iframeSrc}
-                  onLoad={() => {
-                    scaleOverlayStage();
-                    if (canReadIframeDocument(iframeRef.current)) {
-                      setPageMode('raster');
-                      setPageError('');
-                    } else {
-                      setPageMode('blocked');
-                      setPageError('This page cannot be painted onto the program canvas. Use a ScoreLab embed URL or a page on this site.');
-                    }
-                  }}
-                />
-              ) : null}
-            </div>
-            {pageError ? <p className="studio-error">{pageError}</p> : null}
           </div>
         </section>
 

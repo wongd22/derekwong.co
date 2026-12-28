@@ -17,19 +17,26 @@ export function fitRect(srcW, srcH, dstW, dstH, mode = 'cover') {
   };
 }
 
-export function overlayPlacementRect(placement, dstW = OUTPUT_WIDTH, dstH = OUTPUT_HEIGHT) {
-  if (placement === 'bottom') {
-    const height = Math.round(dstH * 0.22);
-    return { x: 0, y: dstH - height, width: dstW, height };
-  }
-  if (placement === 'top') {
-    const height = Math.round(dstH * 0.22);
-    return { x: 0, y: 0, width: dstW, height };
-  }
-  if (placement === 'corner') {
-    const width = Math.round(dstW * 0.38);
-    const height = Math.round(dstH * 0.28);
-    return { x: dstW - width - 36, y: dstH - height - 36, width, height };
-  }
-  return { x: 0, y: 0, width: dstW, height: dstH };
+export const OVERLAY_ZOOM_MIN = 1;
+export const OVERLAY_ZOOM_MAX = 2;
+export const OVERLAY_ZOOM_STEP = 0.05;
+export const OVERLAY_ZOOM_DEFAULT = 1;
+
+export function clampOverlayZoom(zoom) {
+  const value = Number(zoom);
+  if (!Number.isFinite(value)) return OVERLAY_ZOOM_DEFAULT;
+  return Math.min(OVERLAY_ZOOM_MAX, Math.max(OVERLAY_ZOOM_MIN, value));
+}
+
+export function overlayZoomRect(zoom, dstW = OUTPUT_WIDTH, dstH = OUTPUT_HEIGHT) {
+  const scale = clampOverlayZoom(zoom);
+  const width = dstW * scale;
+  const height = dstH * scale;
+  return {
+    x: (dstW - width) / 2,
+    y: dstH - height,
+    width,
+    height,
+    scale,
+  };
 }

@@ -1,4 +1,4 @@
-import { OUTPUT_HEIGHT, OUTPUT_WIDTH, fitRect } from './studioFit.js';
+import { OUTPUT_HEIGHT, OUTPUT_WIDTH, fitRect, overlayZoomRect } from './studioFit.js';
 
 export { OUTPUT_HEIGHT, OUTPUT_WIDTH };
 
@@ -16,7 +16,8 @@ export function createCompositor({ canvas, getVideo, getOverlay, getPageOverlay 
       ? source.readyState >= 2
       : (source.width || source.videoWidth);
     if (!ready) return;
-    ctx.drawImage(source, 0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
+    const rect = overlayZoomRect(page.zoom);
+    ctx.drawImage(source, rect.x, rect.y, rect.width, rect.height);
   }
 
   function frame() {

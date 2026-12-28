@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fitRect, overlayPlacementRect } from '../src/lib/studioFit.js';
+import { fitRect, overlayZoomRect } from '../src/lib/studioFit.js';
 import {
   createClock,
   displayedRemaining,
@@ -33,11 +33,16 @@ test('contain keeps the whole camera frame inside 1080p', () => {
   assert.equal(rect.x, 240);
 });
 
-test('overlay placement can sit on the full frame or a bar', () => {
-  assert.deepEqual(overlayPlacementRect('full'), { x: 0, y: 0, width: 1920, height: 1080 });
-  const bottom = overlayPlacementRect('bottom');
-  assert.equal(bottom.y + bottom.height, 1080);
-  assert.ok(bottom.height < 400);
+test('overlay zoom stays bottom-anchored so the score bar grows upward', () => {
+  assert.deepEqual(overlayZoomRect(1), { x: 0, y: 0, width: 1920, height: 1080, scale: 1 });
+  const zoomed = overlayZoomRect(1.5);
+  assert.equal(zoomed.scale, 1.5);
+  assert.equal(zoomed.width, 2880);
+  assert.equal(zoomed.height, 1620);
+  assert.equal(zoomed.x, -480);
+  assert.equal(zoomed.y + zoomed.height, 1080);
+  assert.equal(overlayZoomRect(0.2).scale, 1);
+  assert.equal(overlayZoomRect(9).scale, 2);
 });
 
 test('game clock counts down from a monotonic start and shows tenths in the last minute', () => {

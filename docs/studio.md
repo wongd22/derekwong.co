@@ -15,7 +15,7 @@ The site is a Vite and React single page app. `src/App.jsx` mounts two studio ro
 
 `vercel.json` rewrites `/studio` and `/studio/*` to `index.html`, so a refresh still opens the app. The homepage hub is unchanged. Other tools keep their own routes and gates.
 
-Styles live in `src/styles/studio.css` and apply under `.studio-shell` and `.studio-overlay-page`. Type is Manrope. The desk is a dark control surface so the program picture stays readable on a laptop or a mounted tablet. On a phone the preview stacks above the controls. The desktop layout keeps the program monitor on the left and the operator panels on the right.
+Styles live in `src/styles/studio.css` and apply under `.studio-shell` and `.studio-overlay-page`. Type is Manrope. The desk is a dark control surface so the program picture stays readable on a laptop or a mounted tablet. The Web page overlay controls sit at the top of the desk, above the program preview. On a phone the preview stacks above the camera and audio controls. The desktop layout keeps the program monitor on the left and the operator panels on the right.
 
 The program picture is an HTML canvas, always 1920×1080. A hidden `<video>` plays the camera. `src/lib/canvasCompositor.js` draws that video, then the web-page overlay, on a `requestAnimationFrame` loop. Overlay values live in a ref. The draw loop does not call React `setState`. Cover and contain keep the camera aspect ratio. The UI reports the negotiated camera size and frame rate from `track.getSettings()`.
 
@@ -35,7 +35,9 @@ Module boundaries follow the Phase 1 PRD, adapted to this repo:
 
 ### Web page overlay
 
-The desk takes an overlay URL, loads it in an iframe on a 1920×1080 stage, and composites that page into the program canvas. The default URL is the ScoreLab live-match embed. **Load page** opens the URL. **Hide page overlay** removes it from the program without unloading the camera.
+The desk takes an overlay URL, loads it in a hidden 1920×1080 iframe, and composites that page into the program canvas. The default URL is the ScoreLab live-match embed. **Load page** opens the URL. **Hide page overlay** removes it from the program without unloading the camera. There is no separate overlay preview. The program canvas is the picture that matters.
+
+**Overlay zoom** enlarges that painted page on the program canvas, including the recording and any WHIP output. The slider, minus, and plus buttons run from 100% to 200% in 5% steps. The default is 100%, which is the previous size. Zoom is anchored to the bottom center of the frame, so the ScoreLab bar grows upward and stays on screen instead of sliding off the bottom.
 
 Browsers will not let a page read pixels from a cross-origin iframe, and `canvas.drawImage` cannot take an iframe. A preview iframe sitting on top of the canvas would not be in the recording. The studio therefore paints only what it can read into the canvas that `captureStream` records and sends.
 
@@ -92,8 +94,9 @@ A dropped or empty WHIP panel leaves Record working.
 1. Open `/studio` on the Vercel preview or on localhost.
 2. Press **Start camera** and allow camera and microphone.
 3. Confirm the preview is the 1920×1080 canvas.
-4. Leave the ScoreLab URL loaded, or paste another same-origin path such as `/place` or `/studio/overlay`. The page overlay should appear on the program canvas. The top-left corner should stay clear.
-5. Record a few seconds, stop, and play `match_*.webm` or `match_*.mp4`. The ScoreLab bar should be in the file, with no Tag Manager text in the corner.
-6. Open the WHIP panel and confirm Idle / Connecting / Live / Error. A real YouTube test needs a relay Derek runs himself.
+4. Leave the ScoreLab URL loaded, or paste another same-origin path such as `/place` or `/studio/overlay`. The page overlay should appear on the program canvas. The top-left corner should stay clear. The overlay controls are above the preview, and there is no overlay preview stage.
+5. Raise **Overlay zoom** above 100%. The ScoreLab bar and its words should get larger on the program canvas and stay anchored to the bottom.
+6. Record a few seconds, stop, and play `match_*.webm` or `match_*.mp4`. The ScoreLab bar should be in the file at the chosen zoom, with no Tag Manager text in the corner.
+7. Open the WHIP panel and confirm Idle / Connecting / Live / Error. A real YouTube test needs a relay Derek runs himself.
 
-`npm test` covers canvas fit, clock math, recorder filenames, overlay URL origin checks, ScoreLab HTML rewriting, and a mocked WHIP handshake.
+`npm test` covers canvas fit, overlay zoom, clock math, recorder filenames, overlay URL origin checks, ScoreLab HTML rewriting, and a mocked WHIP handshake.
