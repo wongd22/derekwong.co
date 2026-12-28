@@ -74,6 +74,10 @@ export async function rasterizeSameOriginIframe(iframe, html2canvasImpl) {
     logging: false,
     useCORS: true,
     imageTimeout: 1500,
+    ignoreElements: (element) => element.tagName === 'NOSCRIPT' || Boolean(element.closest?.('noscript')),
+    onclone: (clonedDoc) => {
+      clonedDoc.querySelectorAll('noscript').forEach((node) => node.remove());
+    },
   });
 }
 

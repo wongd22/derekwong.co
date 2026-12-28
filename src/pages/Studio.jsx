@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import '@fontsource/manrope/latin-400.css';
 import '@fontsource/manrope/latin-500.css';
@@ -10,44 +10,16 @@ import useRecorder from '../hooks/useRecorder.js';
 import { createAudioMixer } from '../lib/audioMixer.js';
 import { createCompositor } from '../lib/canvasCompositor.js';
 import {
-  BUILTIN_OVERLAY_PATH,
-  OVERLAY_CHANNEL,
   canReadIframeDocument,
   classifyOverlayUrl,
   overlayFrameSrc,
-  overlayCaptureSupport,
   rasterizeSameOriginIframe,
-  startOverlayPixelCapture,
   stopMediaStream,
 } from '../lib/overlayPage.js';
-import {
-  createClock,
-  displayedRemaining,
-  formatClock,
-  parseClockInput,
-  resetClock,
-  setClockRemaining,
-  startClock,
-  stopClock,
-} from '../lib/studioClock.js';
 import { createWhipClient } from '../lib/whipClient.js';
 import '../styles/studio.css';
 
-function defaultOverlay() {
-  return {
-    visible: false,
-    homeName: 'HOME',
-    awayName: 'AWAY',
-    homeScore: 0,
-    awayScore: 0,
-    period: 'Q1',
-    fitMode: 'cover',
-    homeColor: '#d7a441',
-    awayColor: '#4f8fbf',
-    logoImage: null,
-    clock: createClock(),
-  };
-}
+const SCORELAB_OVERLAY_URL = 'https://www.scorelab.tech/embed/components/live-match?matchId=6af97e5ec5ddfe0dfc2cad0a&style=simple';
 
 export default function Studio() {
   const media = useMediaDevices();
@@ -57,32 +29,26 @@ export default function Studio() {
   const iframeRef = useRef(null);
   const stageRef = useRef(null);
   const meterRef = useRef(null);
-  const overlayRef = useRef(defaultOverlay());
-  const pageOverlayRef = useRef({ source: null, placement: 'full', key: { enabled: false }, enabled: true });
+  const overlayRef = useRef({ fitMode: 'cover' });
+  const pageOverlayRef = useRef({ source: null, enabled: true });
   const compositorRef = useRef(null);
   const mixerRef = useRef(null);
   const whipRef = useRef(null);
-  const captureVideoRef = useRef(null);
   const rasterCanvasRef = useRef(null);
   const programStreamRef = useRef(null);
 
-  const [overlay, setOverlay] = useState(() => overlayRef.current);
-  const [clockLabel, setClockLabel] = useState('10:00');
+  const [fitMode, setFitMode] = useState('cover');
   const [muted, setMuted] = useState(false);
   const [pageEnabled, setPageEnabled] = useState(true);
-  const [pageUrl, setPageUrl] = useState(BUILTIN_OVERLAY_PATH);
-  const [pageInfo, setPageInfo] = useState(() => classifyOverlayUrl(BUILTIN_OVERLAY_PATH));
+  const [pageUrl, setPageUrl] = useState(SCORELAB_OVERLAY_URL);
+  const [pageInfo, setPageInfo] = useState(() => classifyOverlayUrl(SCORELAB_OVERLAY_URL));
   const [pageMode, setPageMode] = useState('idle');
   const [pageError, setPageError] = useState('');
-  const [placement, setPlacement] = useState('full');
-  const [keyEnabled, setKeyEnabled] = useState(false);
-  const [keyColor, setKeyColor] = useState('#ff00ff');
   const [whipOpen, setWhipOpen] = useState(false);
   const [whipEndpoint, setWhipEndpoint] = useState('');
   const [whipToken, setWhipToken] = useState('');
   const [whip, setWhip] = useState({ state: 'idle', label: 'Idle', error: '' });
   const [studioError, setStudioError] = useState('');
-  const captureSupport = useMemo(() => overlayCaptureSupport(), []);
 
   function scaleOverlayStage() {
     const stage = stageRef.current;
@@ -94,33 +60,9 @@ export default function Studio() {
   const live = whip.state === 'live' || whip.state === 'connecting';
   useWakeLock(recorder.recording || live);
 
-  function publishOverlay(next) {
-    overlayRef.current = next;
-    setOverlay(next);
-    const payload = {
-      homeName: next.homeName,
-      awayName: next.awayName,
-      homeScore: next.homeScore,
-      awayScore: next.awayScore,
-      period: next.period,
-      clock: next.clock,
-    };
-    try {
-      const channel = new BroadcastChannel(OVERLAY_CHANNEL);
-      channel.postMessage(payload);
-      channel.close();
-    } catch {
-      // BroadcastChannel is optional.
-    }
-    const frame = iframeRef.current?.contentWindow;
-    if (frame && pageInfo.readable) {
-      frame.postMessage({ type: 'studio-overlay', board: payload }, window.location.origin);
-    }
-  }
-
-  function updateOverlay(patch) {
-    publishOverlay({ ...overlayRef.current, ...patch });
-  }
+  useEffect(() => {
+    overlayRef.current = { fitMode };
+  }, [fitMode]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -167,10 +109,8 @@ export default function Studio() {
     pageOverlayRef.current = {
       ...pageOverlayRef.current,
       enabled: pageEnabled,
-      placement,
-      key: { enabled: keyEnabled, color: keyColor, threshold: 0.18 },
     };
-  }, [pageEnabled, placement, keyEnabled, keyColor]);
+  }, [pageEnabled]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -202,8 +142,6 @@ export default function Studio() {
       if (mixer && meterRef.current) {
         meterRef.current.style.width = `${Math.round(mixer.getLevel() * 100)}%`;
       }
-      const nextClock = formatClock(displayedRemaining(overlayRef.current.clock, performance.now()));
-      setClockLabel((current) => (current === nextClock ? current : nextClock));
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -227,10 +165,9 @@ export default function Studio() {
 
   useEffect(() => {
     if (!pageEnabled || !pageInfo.ok) {
-      pageOverlayRef.current.source = pageMode === 'pixels' ? pageOverlayRef.current.source : null;
+      pageOverlayRef.current.source = null;
       return undefined;
     }
-    if (pageMode === 'pixels') return undefined;
 
     let cancelled = false;
     let timer = 0;
@@ -239,8 +176,8 @@ export default function Studio() {
       const iframe = iframeRef.current;
       if (!iframe || cancelled) return;
       if (!canReadIframeDocument(iframe)) {
-        setPageMode('needs-capture');
-        setPageError('This page is cross-origin. Capture overlay pixels to bake it into the recording.');
+        setPageMode('blocked');
+        setPageError('This page cannot be painted onto the program canvas. Use a ScoreLab embed URL or a page on this site.');
         pageOverlayRef.current.source = null;
         return;
       }
@@ -348,35 +285,9 @@ export default function Studio() {
     setPageError(next.ok ? '' : next.reason);
     setPageMode(next.ok ? 'loading' : 'idle');
     if (next.ok && !next.readable) {
-      setPageMode('needs-capture');
-      setKeyEnabled(true);
+      setPageMode('blocked');
+      setPageError('This page cannot be painted onto the program canvas. Use a ScoreLab embed URL or a page on this site.');
     }
-  }
-
-  async function captureOverlayPixels() {
-    setPageError('');
-    try {
-      const stream = await startOverlayPixelCapture(stageRef.current);
-      const video = captureVideoRef.current;
-      video.srcObject = stream;
-      await video.play();
-      pageOverlayRef.current.source = video;
-      setPageMode('pixels');
-      stream.getVideoTracks()[0].addEventListener('ended', () => {
-        if (pageOverlayRef.current.source === video) pageOverlayRef.current.source = null;
-        setPageMode(pageInfo.readable ? 'raster' : 'needs-capture');
-      });
-    } catch (error) {
-      setPageError(error.message || 'Overlay pixel capture was refused.');
-    }
-  }
-
-  function stopOverlayPixels() {
-    const video = captureVideoRef.current;
-    stopMediaStream(video?.srcObject);
-    if (video) video.srcObject = null;
-    pageOverlayRef.current.source = rasterCanvasRef.current;
-    setPageMode(pageInfo.readable ? 'raster' : 'needs-capture');
   }
 
   async function onSecondaryFile(event) {
@@ -385,17 +296,6 @@ export default function Studio() {
     if (!mixerRef.current) mixerRef.current = createAudioMixer();
     await mixerRef.current.resume();
     await mixerRef.current.connectSecondaryFile(file);
-  }
-
-  function onLogo(event) {
-    const file = event.target.files?.[0];
-    if (!file) {
-      updateOverlay({ logoImage: null });
-      return;
-    }
-    const image = new Image();
-    image.onload = () => updateOverlay({ logoImage: image });
-    image.src = URL.createObjectURL(file);
   }
 
   const iframeSrc = overlayFrameSrc(pageInfo);
@@ -418,7 +318,6 @@ export default function Studio() {
           <div className="studio-preview-wrap">
             <canvas ref={canvasRef} className="studio-preview" width="1920" height="1080" />
             <video ref={videoRef} className="studio-hidden-video" playsInline muted autoPlay />
-            <video ref={captureVideoRef} className="studio-hidden-video" playsInline muted autoPlay />
             <div className="studio-meta">
               <span>{media.settings.width ? `${media.settings.width}×${media.settings.height}` : 'No camera yet'}</span>
               <span>{media.settings.frameRate ? `${media.settings.frameRate} fps` : 'fps pending'}</span>
@@ -434,9 +333,6 @@ export default function Studio() {
               </button>
               <button type="button" onClick={() => setWhipOpen((open) => !open)}>
                 {whipOpen ? 'Hide live panel' : 'YouTube Live'}
-              </button>
-              <button type="button" onClick={() => updateOverlay({ visible: !overlay.visible })}>
-                {overlay.visible ? 'Hide native board' : 'Show native board'}
               </button>
             </div>
             {media.error ? <p className="studio-error">{media.error}</p> : null}
@@ -455,14 +351,11 @@ export default function Studio() {
                 <input
                   value={pageUrl}
                   onChange={(event) => setPageUrl(event.target.value)}
-                  placeholder="/studio/overlay or https://…"
+                  placeholder="https://www.scorelab.tech/embed/…"
                 />
               </label>
               <div className="studio-actions">
                 <button type="submit">Load page</button>
-                <button type="button" onClick={() => { setPageUrl(BUILTIN_OVERLAY_PATH); setPageInfo(classifyOverlayUrl(BUILTIN_OVERLAY_PATH)); setPageMode('loading'); }}>
-                  Use built-in overlay
-                </button>
                 <button type="button" onClick={() => setPageEnabled((value) => !value)}>
                   {pageEnabled ? 'Hide page overlay' : 'Show page overlay'}
                 </button>
@@ -481,52 +374,13 @@ export default function Studio() {
                       setPageMode('raster');
                       setPageError('');
                     } else {
-                      setPageMode('needs-capture');
-                      setPageError('This page is cross-origin and is not a ScoreLab overlay, so it cannot be painted onto the program canvas on this device.');
+                      setPageMode('blocked');
+                      setPageError('This page cannot be painted onto the program canvas. Use a ScoreLab embed URL or a page on this site.');
                     }
                   }}
                 />
               ) : null}
             </div>
-            <div className="studio-grid" style={{ marginTop: 10 }}>
-              <label className="studio-field">
-                Placement
-                <select value={placement} onChange={(event) => setPlacement(event.target.value)}>
-                  <option value="full">Full frame</option>
-                  <option value="top">Top bar</option>
-                  <option value="bottom">Bottom bar</option>
-                  <option value="corner">Corner</option>
-                </select>
-              </label>
-              <label className="studio-field">
-                Key color
-                <input type="color" value={keyColor} onChange={(event) => setKeyColor(event.target.value)} />
-              </label>
-            </div>
-            <label className="studio-field">
-              <span>
-                <input type="checkbox" checked={keyEnabled} onChange={(event) => setKeyEnabled(event.target.checked)} />
-                {' '}Key out this color after pixel capture
-              </span>
-            </label>
-            <div className="studio-actions">
-              <button type="button" onClick={captureOverlayPixels} disabled={!captureSupport.pixelCapture || !iframeSrc}>
-                Capture overlay pixels
-              </button>
-              {pageMode === 'pixels' ? (
-                <button type="button" onClick={stopOverlayPixels}>Stop pixel capture</button>
-              ) : null}
-            </div>
-            <p className="studio-note">
-              Same-origin pages, and ScoreLab overlay pages, are painted into the canvas automatically.
-              Other cross-origin pages still need desktop Chrome or Edge tab capture.
-              ScoreLab's embed background is transparent, so the camera stays visible behind the bar.
-            </p>
-            <p className="studio-note">
-              Overlay mode: {pageMode}
-              {pageInfo.ok ? ` · ${pageInfo.sameOrigin ? 'same origin' : pageInfo.proxy ? 'ScoreLab proxy' : pageInfo.origin}` : ''}
-              {captureSupport.pixelCapture ? '' : ' · pixel capture needs desktop Chrome or Edge'}
-            </p>
             {pageError ? <p className="studio-error">{pageError}</p> : null}
           </div>
         </section>
@@ -571,85 +425,10 @@ export default function Studio() {
             </div>
             <label className="studio-field">
               Fit
-              <select value={overlay.fitMode} onChange={(event) => updateOverlay({ fitMode: event.target.value })}>
+              <select value={fitMode} onChange={(event) => setFitMode(event.target.value)}>
                 <option value="cover">Cover</option>
                 <option value="contain">Contain</option>
               </select>
-            </label>
-          </section>
-
-          <section className="studio-panel">
-            <h2>Native scoreboard</h2>
-            <div className="studio-grid">
-              <label className="studio-field">
-                Home
-                <input value={overlay.homeName} onChange={(event) => updateOverlay({ homeName: event.target.value })} />
-              </label>
-              <label className="studio-field">
-                Away
-                <input value={overlay.awayName} onChange={(event) => updateOverlay({ awayName: event.target.value })} />
-              </label>
-            </div>
-            <div className="studio-score-row">
-              <div>
-                <div className="studio-score-controls">
-                  <button type="button" onClick={() => updateOverlay({ homeScore: overlay.homeScore + 1 })}>+1</button>
-                  <button type="button" onClick={() => updateOverlay({ homeScore: overlay.homeScore + 2 })}>+2</button>
-                  <button type="button" onClick={() => updateOverlay({ homeScore: overlay.homeScore + 3 })}>+3</button>
-                  <button type="button" onClick={() => updateOverlay({ homeScore: Math.max(0, overlay.homeScore - 1) })}>-1</button>
-                </div>
-              </div>
-              <strong>{overlay.homeScore} – {overlay.awayScore}</strong>
-              <div>
-                <div className="studio-score-controls">
-                  <button type="button" onClick={() => updateOverlay({ awayScore: overlay.awayScore + 1 })}>+1</button>
-                  <button type="button" onClick={() => updateOverlay({ awayScore: overlay.awayScore + 2 })}>+2</button>
-                  <button type="button" onClick={() => updateOverlay({ awayScore: overlay.awayScore + 3 })}>+3</button>
-                  <button type="button" onClick={() => updateOverlay({ awayScore: Math.max(0, overlay.awayScore - 1) })}>-1</button>
-                </div>
-              </div>
-            </div>
-            <div className="studio-grid" style={{ marginTop: 10 }}>
-              <label className="studio-field">
-                Clock
-                <input
-                  value={clockLabel}
-                  onChange={(event) => {
-                    setClockLabel(event.target.value);
-                    const parsed = parseClockInput(event.target.value);
-                    if (parsed != null) updateOverlay({ clock: setClockRemaining(overlayRef.current.clock, parsed) });
-                  }}
-                />
-              </label>
-              <label className="studio-field">
-                Period
-                <select value={overlay.period} onChange={(event) => updateOverlay({ period: event.target.value })}>
-                  <option>Q1</option>
-                  <option>Q2</option>
-                  <option>Q3</option>
-                  <option>Q4</option>
-                  <option>OT</option>
-                </select>
-              </label>
-            </div>
-            <div className="studio-actions">
-              <button
-                type="button"
-                onClick={() => updateOverlay({
-                  clock: overlay.clock.running
-                    ? stopClock(overlayRef.current.clock, performance.now())
-                    : startClock(overlayRef.current.clock, performance.now()),
-                })}
-              >
-                {overlay.clock.running ? 'Stop clock' : 'Start clock'}
-              </button>
-              <button type="button" onClick={() => updateOverlay({ clock: resetClock(overlayRef.current.clock) })}>
-                Reset clock
-              </button>
-            </div>
-            <label className="studio-field">
-              Logo
-              <input type="file" accept="image/*" onChange={onLogo} />
             </label>
           </section>
 

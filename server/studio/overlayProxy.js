@@ -92,7 +92,7 @@ export function rewriteScorelabHtml(html) {
 })();
 </script>`;
 
-  let next = String(html);
+  let next = String(html).replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, '');
   next = next.replace(/<head([^>]*)>/i, `<head$1>${boot}`);
   next = next.replace(/\s(src|href)="(\/[^"]*)"/g, (_, attr, path) => {
     if (path.startsWith('//')) return ` ${attr}="${path}"`;

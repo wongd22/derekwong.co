@@ -83,9 +83,11 @@ test('overlay URLs distinguish same-origin pages from other sites', () => {
   assert.match(overlayFrameSrc(scorelab), /^\/api\/studio\/overlay-frame\?url=/);
   assert.equal(isProxyableOverlayUrl('https://evil.example/embed'), false);
 
-  const rewritten = rewriteScorelabHtml('<html><head><script src="/_next/static/chunk.js"></script></head></html>');
+  const rewritten = rewriteScorelabHtml('<html><head><script src="/_next/static/chunk.js"></script></head><body><noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-TEST"></iframe></noscript></body></html>');
   assert.match(rewritten, /data-studio-overlay-proxy/);
   assert.match(rewritten, /src="\/api\/studio\/overlay-asset\?path=%2F_next%2Fstatic%2Fchunk.js"/);
+  assert.doesNotMatch(rewritten, /googletagmanager/);
+  assert.doesNotMatch(rewritten, /<noscript/i);
 
   const bad = classifyOverlayUrl('javascript:alert(1)', 'https://derekwong.co/studio');
   assert.equal(bad.ok, false);
