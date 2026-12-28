@@ -10,6 +10,7 @@ function spendingDevApi() {
         const path = req.url?.split('?')[0] || '';
         if (
           path === '/api/studio/overlay-frame'
+          || path === '/api/studio/overlay-asset'
           || path.startsWith('/api/studio/sl')
           || path.startsWith('/_next/')
           || path.startsWith('/workers/')

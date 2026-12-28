@@ -68,7 +68,7 @@ export function rewriteScorelabHtml(html) {
       if (x.origin !== location.origin) return u;
       if (x.pathname.indexOf(P) === 0) return u;
       if (/^\\/(api|_next|workers|embed)\\b/.test(x.pathname) || /^\\/f29e3d9c01e3876f\\b/.test(x.pathname) || x.pathname === '/icon.ico') {
-        return P + x.pathname + x.search + x.hash;
+        return '/api/studio/overlay-asset?path=' + encodeURIComponent(x.pathname + x.search) + x.hash;
       }
     } catch (e) {}
     return u;
@@ -94,8 +94,14 @@ export function rewriteScorelabHtml(html) {
 
   let next = String(html);
   next = next.replace(/<head([^>]*)>/i, `<head$1>${boot}`);
-  next = next.replace(/\s(src|href)="\/(?!\/)/g, ` $1="${PROXY_PREFIX}/`);
-  next = next.replace(/\s(src|href)='\/(?!\/)/g, ` $1='${PROXY_PREFIX}/`);
+  next = next.replace(/\s(src|href)="(\/[^"]*)"/g, (_, attr, path) => {
+    if (path.startsWith('//')) return ` ${attr}="${path}"`;
+    return ` ${attr}="/api/studio/overlay-asset?path=${encodeURIComponent(path)}"`;
+  });
+  next = next.replace(/\s(src|href)='(\/[^']*)'/g, (_, attr, path) => {
+    if (path.startsWith('//')) return ` ${attr}='${path}'`;
+    return ` ${attr}='/api/studio/overlay-asset?path=${encodeURIComponent(path)}'`;
+  });
   return next;
 }
 
@@ -163,14 +169,23 @@ export async function handleOverlayFrame(req, res) {
 
 export async function handleScorelabProxy(req, res) {
   const local = requestUrl(req);
-  let path = local.pathname;
-  if (path.startsWith(PROXY_PREFIX)) path = path.slice(PROXY_PREFIX.length) || '/';
+  let path = local.searchParams.get('path');
+  if (path) {
+    const extra = new URLSearchParams(local.search);
+    extra.delete('path');
+    const extraStr = extra.toString();
+    if (extraStr) path += (path.includes('?') ? '&' : '?') + extraStr;
+  } else {
+    path = local.pathname;
+    if (path.startsWith(PROXY_PREFIX)) path = path.slice(PROXY_PREFIX.length) || '/';
+    path = `${path}${local.search}`;
+  }
   if (!path.startsWith('/')) path = `/${path}`;
   if (path.includes('://') || path.includes('..')) {
     send(res, 400, 'Invalid overlay proxy path.');
     return;
   }
-  const target = `https://www.scorelab.tech${path}${local.search}`;
+  const target = `https://www.scorelab.tech${path}`;
   try {
     const upstream = await fetchUpstream(target, req);
     const rewriteHtml = (upstream.headers.get('content-type') || '').includes('text/html');
@@ -182,6 +197,7 @@ export async function handleScorelabProxy(req, res) {
 
 export function isStudioOverlayProxyPath(pathname) {
   return pathname === '/api/studio/overlay-frame'
+    || pathname === '/api/studio/overlay-asset'
     || pathname.startsWith('/api/studio/sl/')
     || pathname === '/api/studio/sl'
     || pathname.startsWith('/_next/')
@@ -193,6 +209,10 @@ export async function routeStudioOverlayProxy(req, res) {
   const pathname = requestUrl(req).pathname;
   if (pathname === '/api/studio/overlay-frame') {
     await handleOverlayFrame(req, res);
+    return true;
+  }
+  if (pathname === '/api/studio/overlay-asset') {
+    await handleScorelabProxy(req, res);
     return true;
   }
   if (isStudioOverlayProxyPath(pathname)) {

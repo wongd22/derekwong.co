@@ -10,9 +10,9 @@
       { "source": "/year", "destination": "/index.html" },
       { "source": "/studio", "destination": "/index.html" },
       { "source": "/studio/:path*", "destination": "/index.html" },
-      { "source": "/_next/:path*", "destination": "/api/studio/sl/_next/:path*" },
-      { "source": "/workers/:path*", "destination": "/api/studio/sl/workers/:path*" },
-      { "source": "/f29e3d9c01e3876f/:path*", "destination": "/api/studio/sl/f29e3d9c01e3876f/:path*" }
+      { "source": "/_next/:path*", "destination": "/api/studio/overlay-asset?path=/_next/:path*" },
+      { "source": "/workers/:path*", "destination": "/api/studio/overlay-asset?path=/workers/:path*" },
+      { "source": "/f29e3d9c01e3876f/:path*", "destination": "/api/studio/overlay-asset?path=/f29e3d9c01e3876f/:path*" }
     ],
     "headers": [
       {

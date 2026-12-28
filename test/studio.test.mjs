@@ -85,7 +85,7 @@ test('overlay URLs distinguish same-origin pages from other sites', () => {
 
   const rewritten = rewriteScorelabHtml('<html><head><script src="/_next/static/chunk.js"></script></head></html>');
   assert.match(rewritten, /data-studio-overlay-proxy/);
-  assert.match(rewritten, /src="\/api\/studio\/sl\/_next\/static\/chunk.js"/);
+  assert.match(rewritten, /src="\/api\/studio\/overlay-asset\?path=%2F_next%2Fstatic%2Fchunk.js"/);
 
   const bad = classifyOverlayUrl('javascript:alert(1)', 'https://derekwong.co/studio');
   assert.equal(bad.ok, false);
